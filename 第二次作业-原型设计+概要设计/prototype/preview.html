@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>声动 · 议行 — 原型预览</title>
+<style>
+  :root{
+    --navy:#0B1F3A; --navy2:#12345C; --teal:#2BD9C4; --blue:#2B5CE6;
+    --bg:#F6F8FB; --text:#142033; --muted:#66758A; --line:#E3E8EF;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+    display:flex;flex-direction:column;
+  }
+  header{
+    height:64px;flex:0 0 64px;background:var(--navy);color:#fff;
+    display:flex;align-items:center;gap:18px;padding:0 22px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.5px}
+  .brand .mark{
+    width:30px;height:30px;border-radius:9px;border:2px solid var(--teal);
+    display:grid;place-items:center;color:var(--teal);font-size:15px;
+  }
+  .brand small{display:block;color:var(--teal);font-size:9px;letter-spacing:2px;font-weight:600}
+  header .spacer{flex:1}
+  header .hint{color:#9FB2C8;font-size:12px}
+  .toolbar{display:flex;align-items:center;gap:8px}
+  button{
+    appearance:none;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+    color:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:12.5px;cursor:pointer;
+  }
+  button:hover{background:rgba(255,255,255,.12)}
+  button.primary{background:var(--blue);border-color:var(--blue)}
+  button.primary:hover{background:#1F49C7}
+  button.ghost{background:transparent}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:248px 1fr;gap:0}
+  aside{
+    background:#fff;border-right:1px solid var(--line);overflow:auto;padding:14px 12px 24px;
+  }
+  aside h2{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:1.4px;margin:8px 6px 10px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    padding:9px 10px;border-radius:9px;border:0;background:transparent;color:var(--text);
+    font-size:12.5px;cursor:pointer;margin-bottom:2px;
+  }
+  .nav-item:hover{background:#F1F5FA}
+  .nav-item.active{background:#EAF0FF;color:var(--blue);font-weight:600}
+  .nav-item .idx{
+    width:22px;height:22px;border-radius:7px;background:#F1F5FA;color:var(--muted);
+    display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:0 0 22px;
+  }
+  .nav-item.active .idx{background:var(--blue);color:#fff}
+  .nav-item .label{flex:1;line-height:1.25}
+  .nav-item .label small{display:block;color:var(--muted);font-size:10px;font-weight:400;margin-top:2px}
+  .stage{min-width:0;display:flex;flex-direction:column;padding:18px 22px 22px;gap:10px}
+  .stage-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .stage-head h1{font-size:17px;margin:0}
+  .stage-head .sub{color:var(--muted);font-size:12px}
+  .stage-head .spacer{flex:1}
+  .toggle{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;user-select:none}
+  .toggle input{accent-color:var(--blue)}
+  .frame-wrap{
+    flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+    background:#E9EEF5;border:1px solid #DCE4EF;border-radius:14px;padding:14px;overflow:auto;
+  }
+  .frame{
+    position:relative;width:min(100%,1280px);aspect-ratio:1440/900;
+    background:#fff;border-radius:8px;box-shadow:0 18px 50px rgba(11,31,58,.18);
+    overflow:hidden;
+  }
+  .frame img{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hotspot{
+    position:absolute;display:block;border:2px solid transparent;border-radius:9px;
+    background:rgba(43,92,230,0);text-decoration:none;transition:background .16s,border-color .16s;
+  }
+  .frame.show-hotspots .hotspot{
+    border-color:rgba(43,92,230,.55);background:rgba(43,92,230,.10);
+  }
+  .hotspot:hover{border-color:var(--blue)!important;background:rgba(43,92,230,.22)!important}
+  .hotspot span{
+    position:absolute;left:6px;top:6px;background:var(--navy);color:#fff;font-size:10px;
+    padding:3px 6px;border-radius:5px;white-space:nowrap;opacity:0;pointer-events:none;
+  }
+  .hotspot:hover span{opacity:1}
+  .status{
+    display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11.5px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--teal)}
+  @media (max-width:980px){
+    main{grid-template-columns:1fr}
+    aside{display:none}
+    header .hint{display:none}
+    .stage{padding:12px}
+    .frame-wrap{padding:8px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">✓</div>
+    <div>声动 · 议行<small>MEETINGACTION</small></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hint">点击画面高亮区域可在 8 屏之间跳转</div>
+  <div class="toolbar">
+    <button id="prev" class="ghost" title="上一屏">← 上一屏</button>
+    <button id="next" class="primary" title="下一屏">下一屏 →</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <h2>原型页面 / 8 屏</h2>
+    <div id="nav"></div>
+    <h2 style="margin-top:18px">流程提示</h2>
+    <div style="font-size:11.5px;line-height:1.8;color:var(--muted);padding:0 8px">
+      登录 → 工作台 → 新建会议 → 整理完成 → 会议纪要 → 行动项。
+      右上角头像进入管理后台，可在概览与用户管理之间切换。
+    </div>
+  </aside>
+  <section class="stage">
+    <div class="stage-head">
+      <h1 id="title">登录</h1>
+      <span class="sub" id="subtitle"></span>
+      <span class="spacer"></span>
+      <label class="toggle"><input type="checkbox" id="showHotspots" checked> 显示可点击区域</label>
+    </div>
+    <div class="frame-wrap">
+      <div class="frame show-hotspots" id="frame">
+        <img id="shot" alt="原型截图">
+      </div>
+    </div>
+    <div class="status"><span class="dot"></span><span id="statusText"></span></div>
+  </section>
+</main>
+<script>
+const SCREENS = [
+  {
+    id: "01-login", title: "登录", subtitle: "账号密码 / 演示账号",
+    src: "screens/01-login.png",
+    hotspots: [
+      {x:872,y:326,w:476,h:50,to:"02-dashboard",label:"账号输入"},
+      {x:872,y:418,w:476,h:50,to:"02-dashboard",label:"密码输入"},
+      {x:1318,y:430,w:28,h:28,to:"01-login",label:"显示密码"},
+      {x:872,y:534,w:476,h:50,to:"02-dashboard",label:"登录"},
+      {x:872,y:646,w:476,h:48,to:"02-dashboard",label:"使用演示账号"},
+      {x:872,y:796,w:220,h:28,to:"01-login",label:"联系管理员开通"}
+    ]
+  },
+  {
+    id: "02-dashboard", title: "工作台", subtitle: "最近会议 / 今日待办 / Agent 运行",
+    src: "screens/02-dashboard.png",
+    hotspots: [
+      {x:1232,y:98,w:176,h:44,to:"03-new-meeting",label:"新建会议"},
+      {x:288,y:424,w:696,h:42,to:"05-report",label:"11 月项目周会"},
+      {x:982,y:342,w:62,h:24,to:"02-dashboard",label:"查看全部"},
+      {x:14,y:122,w:204,h:42,to:"02-dashboard",label:"工作台"},
+      {x:14,y:168,w:204,h:42,to:"03-new-meeting",label:"会议"},
+      {x:14,y:214,w:204,h:42,to:"06-actions",label:"行动项"},
+      {x:1352,y:16,w:32,h:32,to:"07-admin-overview",label:"管理后台"}
+    ]
+  },
+  {
+    id: "03-new-meeting", title: "新建会议", subtitle: "粘贴文字 / 选择名单 / 开始整理",
+    src: "screens/03-new-meeting.png",
+    hotspots: [
+      {x:1064,y:696,w:320,h:48,to:"04-processing",label:"开始整理"},
+      {x:264,y:18,w:54,h:32,to:"02-dashboard",label:"工作台"},
+      {x:1232,y:98,w:176,h:44,to:"02-dashboard",label:"存为草稿"}
+    ]
+  },
+  {
+    id: "04-processing", title: "整理完成", subtitle: "四个阶段 / 运行日志 / 结果摘要",
+    src: "screens/04-processing.png",
+    hotspots: [
+      {x:1000,y:744,w:224,h:46,to:"05-report",label:"查看纪要"},
+      {x:776,y:744,w:200,h:46,to:"04-processing",label:"重新整理"},
+      {x:264,y:18,w:54,h:32,to:"02-dashboard",label:"工作台"}
+    ]
+  },
+  {
+    id: "05-report", title: "会议纪要", subtitle: "四段式 / 原文对照 / 质量提示",
+    src: "screens/05-report.png",
+    hotspots: [
+      {x:264,y:178,w:45,h:32,to:"05-report",label:"纪要"},
+      {x:323,y:178,w:58,h:32,to:"06-actions",label:"行动项 5"},
+      {x:394,y:178,w:45,h:32,to:"06-actions",label:"追问 2"},
+      {x:1118,y:92,w:132,h:40,to:"05-report",label:"复制链接"},
+      {x:1262,y:92,w:146,h:40,to:"05-report",label:"导出"},
+      {x:264,y:18,w:54,h:32,to:"02-dashboard",label:"工作台"}
+    ]
+  },
+  {
+    id: "06-actions", title: "行动项", subtitle: "批量确认 / 追问补全 / 质量规则",
+    src: "screens/06-actions.png",
+    hotspots: [
+      {x:264,y:18,w:54,h:32,to:"02-dashboard",label:"工作台"},
+      {x:1064,y:98,w:150,h:42,to:"06-actions",label:"批量确认 2"},
+      {x:1228,y:98,w:180,h:42,to:"06-actions",label:"导出"},
+      {x:1070,y:374,w:88,h:28,to:"06-actions",label:"Q1 王一鸣"},
+      {x:1168,y:374,w:88,h:28,to:"06-actions",label:"Q1 王劲松"},
+      {x:1266,y:374,w:88,h:28,to:"06-actions",label:"Q1 赵可欣"},
+      {x:1070,y:504,w:88,h:28,to:"06-actions",label:"Q2 11-25"},
+      {x:1168,y:504,w:88,h:28,to:"06-actions",label:"Q2 11-26"},
+      {x:1266,y:504,w:88,h:28,to:"06-actions",label:"Q2 11-27"},
+      {x:14,y:122,w:204,h:42,to:"02-dashboard",label:"工作台"}
+    ]
+  },
+  {
+    id: "07-admin-overview", title: "管理后台 · 概览", subtitle: "调用趋势 / 模型占比 / 最近运行",
+    src: "screens/07-admin-overview.png",
+    hotspots: [
+      {x:14,y:168,w:204,h:42,to:"08-admin-users",label:"用户管理"},
+      {x:14,y:350,w:204,h:40,to:"02-dashboard",label:"返回工作台"},
+      {x:1300,y:98,w:108,h:38,to:"02-dashboard",label:"返回工作台"}
+    ]
+  },
+  {
+    id: "08-admin-users", title: "管理后台 · 用户管理", subtitle: "搜索 / 角色 / 禁用 / 重置密码",
+    src: "screens/08-admin-users.png",
+    hotspots: [
+      {x:14,y:122,w:204,h:42,to:"07-admin-overview",label:"概览"},
+      {x:14,y:350,w:204,h:40,to:"02-dashboard",label:"返回工作台"},
+      {x:1148,y:98,w:118,h:40,to:"08-admin-users",label:"批量导入"},
+      {x:1278,y:98,w:130,h:40,to:"08-admin-users",label:"邀请用户"}
+    ]
+  }
+];
+
+const $ = (s) => document.querySelector(s);
+const nav = $("#nav");
+const frame = $("#frame");
+const shot = $("#shot");
+
+function screenFromHash(){
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  return SCREENS.find(s => s.id === h) || SCREENS[0];
+}
+function pathFor(id){ return "#/" + id; }
+
+function render(){
+  const s = screenFromHash();
+  const idx = SCREENS.indexOf(s);
+  document.title = `声动 · 议行 — ${s.title}`;
+  $("#title").textContent = s.title;
+  $("#subtitle").textContent = s.subtitle;
+  shot.src = s.src;
+  shot.alt = s.title + " 原型截图";
+
+  frame.querySelectorAll(".hotspot").forEach(n => n.remove());
+  for (const h of s.hotspots){
+    const a = document.createElement("a");
+    a.className = "hotspot";
+    a.href = pathFor(h.to);
+    a.style.left = (h.x / 1440 * 100) + "%";
+    a.style.top = (h.y / 900 * 100) + "%";
+    a.style.width = (h.w / 1440 * 100) + "%";
+    a.style.height = (h.h / 900 * 100) + "%";
+    a.title = h.label + " → " + (SCREENS.find(x => x.id === h.to)?.title || h.to);
+    const tag = document.createElement("span");
+    tag.textContent = h.label;
+    a.appendChild(tag);
+    frame.appendChild(a);
+  }
+
+  nav.querySelectorAll(".nav-item").forEach((b, i) => {
+    b.classList.toggle("active", i === idx);
+  });
+  $("#statusText").textContent = `第 ${idx + 1} / ${SCREENS.length} 屏 · ${s.id} · 画布 1440 × 900`;
+}
+
+nav.innerHTML = SCREENS.map((s, i) => `
+  <a class="nav-item" href="${pathFor(s.id)}" data-id="${s.id}">
+    <span class="idx">${String(i + 1).padStart(2, "0")}</span>
+    <span class="label">${s.title}<small>${s.subtitle}</small></span>
+  </a>
+`).join("");
+
+$("#prev").addEventListener("click", () => {
+  const i = SCREENS.indexOf(screenFromHash());
+  location.hash = pathFor(SCREENS[(i - 1 + SCREENS.length) % SCREENS.length].id);
+});
+$("#next").addEventListener("click", () => {
+  const i = SCREENS.indexOf(screenFromHash());
+  location.hash = pathFor(SCREENS[(i + 1) % SCREENS.length].id);
+});
+$("#showHotspots").addEventListener("change", (e) => {
+  frame.classList.toggle("show-hotspots", e.target.checked);
+});
+window.addEventListener("hashchange", render);
+if (!location.hash) location.hash = pathFor(SCREENS[0].id);
+render();
+</script>
+</body>
+</html>
