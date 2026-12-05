@@ -1,0 +1,17 @@
+﻿== MeetingAction smoke ==
+[1/14] health OK
+[2/14] wrong password 401 AUTH_001
+[3/14] demo login OK
+[4/14] me OK
+[5/14] create meeting 1007 OK
+[6/14] list OK (total=10)
+[7/14] process accepted
+[8/14] progress READY
+[9/14] minutes 4 sections OK
+[10/14] transcript OK (3 items)
+[11/14] actions OK (4 items)
+[12/14] confirm action 1020 OK
+[13/14] repeat confirm 409 ACTION_003
+[14/14] export OK (12月5日冒烟联调会-181216-纪要.md, 490 chars)
+
+SMOKE PASSED: 14/14

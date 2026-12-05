@@ -1,0 +1,24 @@
+# backend
+backend/target/
+backend/*.log
+backend/.idea/
+backend/*.iml
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env.local
+
+# local tools and evidence that should not be committed
+.tools/
+.m2repo/
+.mysql-data/
+tmp/
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2227 @@
+openapi: 3.0.3
+info:
+  title: 声动 · 议行 MeetingAction API
+  version: 0.1.0
+  description: |
+    Alpha 冲刺契约（2026-12-03 冻结）。
+
+    约定：
+    - Base path `/api`；JSON camelCase；枚举 UPPER_SNAKE。
+    - 成功直接返回资源；列表 `{items,total,page,size}`；错误 `{code,message,traceId,details?}`。
+    - 认证 `Authorization: Bearer <JWT>`；越权统一 404。
+    - 时间 ISO 8601 带 +08:00；日期 `yyyy-MM-dd`；ID 为 integer(int64)。
+    - 异步接口返回 202；进度由前端 2 秒轮询。
+servers:
+  - url: http://localhost:8080
+    description: 本地 Spring Boot
+  - url: http://localhost:4010
+    description: Prism Mock
+tags:
+  - name: Auth
+    description: 登录与当前用户
+  - name: Meetings
+    description: 会议创建、查询、整理编排
+  - name: Minutes
+    description: 四段纪要与原文片段
+  - name: Actions
+    description: 行动项查询、修改、确认
+  - name: Questions
+    description: 追问回答与跳过
+  - name: Export
+    description: 纪要导出
+  - name: Dashboard
+    description: 工作台聚合
+  - name: Admin
+    description: 后台只读统计
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: 登录
+      description: 用户名密码登录，返回 JWT 与当前用户。密码错误与用户不存在统一返回 AUTH_001。
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              demo:
+                summary: 演示账号
+                value:
+                  username: demo
+                  password: Demo@123
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              examples:
+                success:
+                  summary: 演示账号登录
+                  value:
+                    token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6IlVTRVIifQ.demo-signature
+                    expiresIn: 7200
+                    user:
+                      id: 1
+                      username: demo
+                      displayName: 梁峻豪
+                      role: USER
+                      status: ACTIVE
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: 用户名或密码错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                badCredentials:
+                  value:
+                    code: AUTH_001
+                    message: 用户名或密码错误
+                    traceId: 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: 当前用户
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: 当前登录用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              examples:
+                demo:
+                  value:
+                    id: 1
+                    username: demo
+                    displayName: 梁峻豪
+                    role: USER
+                    status: ACTIVE
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings:
+    get:
+      tags: [Meetings]
+      summary: 分页查询本人会议
+      description: 只返回当前用户创建的会议，按 meetingDate desc, id desc 排序。
+      operationId: listMeetings
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: status
+          in: query
+          required: false
+          description: 按状态过滤
+          schema:
+            $ref: '#/components/schemas/MeetingStatus'
+      responses:
+        '200':
+          description: 会议列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingListResponse'
+              examples:
+                list:
+                  value:
+                    items:
+                      - id: 101
+                        title: 11月项目周会
+                        meetingDate: '2026-11-20'
+                        durationMin: 48
+                        status: READY
+                        actionCount: 4
+                        pendingCount: 2
+                        createdAt: '2026-11-20T21:10:00+08:00'
+                      - id: 102
+                        title: 12月冲刺启动会
+                        meetingDate: '2026-12-01'
+                        durationMin: 35
+                        status: DRAFT
+                        actionCount: 0
+                        pendingCount: 0
+                        createdAt: '2026-12-01T09:30:00+08:00'
+                    total: 2
+                    page: 1
+                    size: 20
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags: [Meetings]
+      summary: 新建会议
+      description: 创建 DRAFT 会议。支持 Idempotency-Key；同一用户 60 秒内相同标题+正文返回同一资源（重放 200，首次 201）。
+      operationId: createMeeting
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: 客户端生成的幂等键（UUID）
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingCreateRequest'
+            examples:
+              standard:
+                summary: 标准演示会议
+                value:
+                  title: 11月项目周会
+                  meetingDate: '2026-11-20'
+                  durationMin: 48
+                  members:
+                    - name: 梁峻豪
+                      alias: 小梁
+                    - name: 王劲松
+                      alias: 小王
+                    - name: 陈晨
+                      alias: 小陈
+                  rawText: |
+                    梁峻豪：今天主要过三件事：接口契约、数据库索引、答辩材料。
+                    王劲松：前端登录和工作台已经能跑，等接口字段冻结。
+                    陈晨：行动项的截止时间最好默认下周一，别都堆在周五。
+                    梁峻豪：接口这块，周四中午前把 OpenAPI 冻结，前端先用 mock 跑。
+                    王劲松：行动项缺负责人的时候，别让确认，直接弹一个问题。
+                    陈晨：导出的纪要要能直接贴进周报，Markdown 就行。
+                    梁峻豪：答辩 PPT 初稿谁来出？下周再定。
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingCreateResponse'
+              examples:
+                created:
+                  value:
+                    id: 101
+                    status: DRAFT
+        '200':
+          description: 幂等重放，返回已存在资源
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingCreateResponse'
+              examples:
+                replayed:
+                  value:
+                    id: 101
+                    status: DRAFT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: 幂等键相同但请求体不同
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                idempotencyConflict:
+                  value:
+                    code: COMMON_409
+                    message: 幂等键已被不同的请求体使用
+                    traceId: 1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}:
+    get:
+      tags: [Meetings]
+      summary: 会议详情
+      description: 只允许创建者访问；不存在或无权统一 404。
+      operationId: getMeeting
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 会议详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetail'
+              examples:
+                detail:
+                  value:
+                    id: 101
+                    title: 11月项目周会
+                    meetingDate: '2026-11-20'
+                    durationMin: 48
+                    status: READY
+                    rawText: |
+                      梁峻豪：今天主要过三件事：接口契约、数据库索引、答辩材料。
+                      王劲松：前端登录和工作台已经能跑，等接口字段冻结。
+                      陈晨：行动项的截止时间最好默认下周一，别都堆在周五。
+                    members:
+                      - id: 11
+                        name: 梁峻豪
+                        alias: 小梁
+                        userId: 1
+                      - id: 12
+                        name: 王劲松
+                        alias: 小王
+                        userId: 2
+                      - id: 13
+                        name: 陈晨
+                        alias: 小陈
+                        userId: null
+                    createdAt: '2026-11-20T21:10:00+08:00'
+                    updatedAt: '2026-11-20T21:18:20+08:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/process:
+    post:
+      tags: [Meetings]
+      summary: 触发异步整理
+      description: 仅 DRAFT/FAILED 可触发；写入 PROCESSING 后投递异步任务，立即返回 202。
+      operationId: processMeeting
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '202':
+          description: 已接受，异步处理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessResponse'
+              examples:
+                accepted:
+                  value:
+                    meetingId: 101
+                    runId: 9001
+                    status: PROCESSING
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/progress:
+    get:
+      tags: [Meetings]
+      summary: 查询整理进度
+      description: 前端每 2 秒轮询；ready 或 failed 为 true 时停止。
+      operationId: getMeetingProgress
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 进度
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+              examples:
+                ready:
+                  summary: 已完成
+                  value:
+                    meetingId: 101
+                    runId: 9001
+                    status: READY
+                    stage: DONE
+                    elapsedMs: 18320
+                    ready: true
+                    failed: false
+                processing:
+                  summary: 处理中
+                  value:
+                    meetingId: 101
+                    runId: 9001
+                    status: PROCESSING
+                    stage: MINUTES
+                    elapsedMs: 14000
+                    ready: false
+                    failed: false
+                failed:
+                  summary: 失败
+                  value:
+                    meetingId: 101
+                    runId: 9001
+                    status: FAILED
+                    stage: ACTIONS
+                    elapsedMs: 45120
+                    ready: false
+                    failed: true
+                    errorCode: AGENT_001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/retry:
+    post:
+      tags: [Meetings]
+      summary: 失败后重试（P1）
+      description: 仅 FAILED 可重试；生成新的 runId，旧 run 保留。
+      operationId: retryMeeting
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '202':
+          description: 已接受重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessResponse'
+              examples:
+                retried:
+                  value:
+                    meetingId: 101
+                    runId: 9002
+                    status: PROCESSING
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 当前状态不允许重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                notFailed:
+                  value:
+                    code: MEETING_005
+                    message: 只有失败状态可以重试
+                    traceId: 2b3c4d5e-6f70-8192-a3b4-c5d6e7f8091a
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/minutes:
+    get:
+      tags: [Minutes]
+      summary: 四段纪要
+      description: 仅 READY 会议可读；sections 固定覆盖 TOPIC/CONCLUSION/DISPUTE/PENDING。
+      operationId: getMinutes
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 纪要与条目
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MinutesResponse'
+              examples:
+                standard:
+                  value:
+                    meetingId: 101
+                    status: READY
+                    sections:
+                      - type: TOPIC
+                        title: 议题
+                        seq: 1
+                        items:
+                          - id: 1001
+                            seq: 1
+                            content: 接口契约冻结与前后端联调安排
+                            refs: [P1]
+                            confidence: 0.96
+                          - id: 1002
+                            seq: 2
+                            content: 数据库索引与演示数据准备
+                            refs: [P2]
+                            confidence: 0.91
+                      - type: CONCLUSION
+                        title: 结论
+                        seq: 2
+                        items:
+                          - id: 1003
+                            seq: 1
+                            content: 12月3日10:30冻结 OpenAPI v0.1
+                            refs: [P3]
+                            confidence: 0.93
+                          - id: 1004
+                            seq: 2
+                            content: 行动项缺负责人时不允许确认，先回答追问
+                            refs: [P4]
+                            confidence: 0.88
+                      - type: DISPUTE
+                        title: 争议
+                        seq: 3
+                        items:
+                          - id: 1005
+                            seq: 1
+                            content: 导出是否首期支持 Excel，暂未达成一致
+                            refs: [P6]
+                            confidence: 0.72
+                      - type: PENDING
+                        title: 待确认
+                        seq: 4
+                        items:
+                          - id: 1006
+                            seq: 1
+                            content: 答辩 PPT 初稿负责人待定
+                            refs: [P7]
+                            confidence: 0.61
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 会议未 READY
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                notReady:
+                  value:
+                    code: MEETING_003
+                    message: 会议尚未整理完成
+                    traceId: 3c4d5e6f-7081-92a3-b4c5-d6e7f8091a2b
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/transcript:
+    get:
+      tags: [Minutes]
+      summary: 原文片段
+      description: refCode 与纪要条目的 refs 对应，用于原文对照。
+      operationId: getTranscript
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 原文片段
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptResponse'
+              examples:
+                segments:
+                  value:
+                    meetingId: 101
+                    items:
+                      - refCode: P1
+                        speaker: 梁峻豪
+                        content: 今天主要过三件事：接口契约、数据库索引、答辩材料。
+                        startMs: 0
+                      - refCode: P5
+                        speaker: 王劲松
+                        content: 前端登录和工作台已经能跑，等接口字段冻结。
+                        startMs: 18000
+                      - refCode: P2
+                        speaker: 陈晨
+                        content: 行动项的截止时间最好默认下周一，别都堆在周五。
+                        startMs: 36000
+                      - refCode: P3
+                        speaker: 梁峻豪
+                        content: 接口这块，周四中午前把 OpenAPI 冻结，前端先用 mock 跑。
+                        startMs: 54000
+                      - refCode: P4
+                        speaker: 王劲松
+                        content: 行动项缺负责人的时候，别让确认，直接弹一个问题。
+                        startMs: 72000
+                      - refCode: P6
+                        speaker: 陈晨
+                        content: 导出的纪要要能直接贴进周报，Markdown 就行。
+                        startMs: 96000
+                      - refCode: P7
+                        speaker: 梁峻豪
+                        content: 答辩 PPT 初稿谁来出？下周再定。
+                        startMs: 120000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/actions:
+    get:
+      tags: [Actions]
+      summary: 行动项列表与统计
+      description: 返回全部状态；confirmable 与 blockReasons 由后端计算。
+      operationId: listActions
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 行动项列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionListResponse'
+              examples:
+                standard:
+                  value:
+                    meetingId: 101
+                    items:
+                      - id: 501
+                        meetingId: 101
+                        task: 冻结 OpenAPI 契约并补示例
+                        ownerMemberId: 11
+                        ownerName: 梁峻豪
+                        ownerUserId: 1
+                        deadline: '2026-12-04'
+                        status: PENDING
+                        sourceRef: P3
+                        confirmable: true
+                        blockReasons: []
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        updatedAt: '2026-12-03T10:05:00+08:00'
+                        confirmedAt: null
+                      - id: 502
+                        meetingId: 101
+                        task: 补齐数据库索引设计
+                        ownerMemberId: null
+                        ownerName: null
+                        ownerUserId: null
+                        deadline: '2026-12-03'
+                        status: PENDING
+                        sourceRef: P2
+                        confirmable: false
+                        blockReasons: [负责人未绑定]
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        updatedAt: '2026-12-03T10:05:00+08:00'
+                        confirmedAt: null
+                      - id: 503
+                        meetingId: 101
+                        task: 完成行动项批量确认与追问抽屉
+                        ownerMemberId: 12
+                        ownerName: 王劲松
+                        ownerUserId: 2
+                        deadline: '2026-12-05'
+                        status: CONFIRMED
+                        sourceRef: P4
+                        confirmable: false
+                        blockReasons: []
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        updatedAt: '2026-12-03T14:20:00+08:00'
+                        confirmedAt: '2026-12-03T14:20:00+08:00'
+                      - id: 504
+                        meetingId: 101
+                        task: 出答辩 PPT 初稿
+                        ownerMemberId: 11
+                        ownerName: 梁峻豪
+                        ownerUserId: 1
+                        deadline: '2026-12-06'
+                        status: DONE
+                        sourceRef: P7
+                        confirmable: false
+                        blockReasons: []
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        updatedAt: '2026-12-05T18:00:00+08:00'
+                        confirmedAt: '2026-12-04T09:10:00+08:00'
+                    stats:
+                      total: 4
+                      pending: 2
+                      confirmed: 1
+                      inProgress: 0
+                      done: 1
+                      cancelled: 0
+                      completionRate: 0.5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/actions/batch-confirm:
+    post:
+      tags: [Actions]
+      summary: 批量确认行动项
+      description: 逐条事务；允许部分失败，整体返回 200。ids 为空或超过 100 返回 400。
+      operationId: batchConfirmActions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchConfirmRequest'
+            examples:
+              threeItems:
+                value:
+                  ids: [501, 502, 503]
+      responses:
+        '200':
+          description: 逐条结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchConfirmResponse'
+              examples:
+                partial:
+                  value:
+                    results:
+                      - id: 501
+                        success: true
+                      - id: 502
+                        success: false
+                        code: ACTION_001
+                        message: 负责人未绑定，无法确认
+                      - id: 503
+                        success: true
+                    successCount: 2
+                    failedCount: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/actions/{id}:
+    patch:
+      tags: [Actions]
+      summary: 修改/确认/取消/开始/完成行动项
+      description: 前端只发命令，状态由后端迁移。确认使用 status='PENDING' 条件更新，影响 0 行返回 409 ACTION_003。
+      operationId: patchAction
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionPatchRequest'
+            examples:
+              update:
+                summary: 修改负责人与截止
+                value:
+                  action: UPDATE
+                  ownerMemberId: 12
+                  deadline: '2026-12-05'
+                  task: 补齐数据库索引设计（含 action_item）
+              confirm:
+                summary: 确认
+                value:
+                  action: CONFIRM
+              start:
+                summary: 开始
+                value:
+                  action: START
+              done:
+                summary: 完成
+                value:
+                  action: DONE
+      responses:
+        '200':
+          description: 更新后的行动项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionItem'
+              examples:
+                confirmed:
+                  value:
+                    id: 502
+                    meetingId: 101
+                    task: 补齐数据库索引设计
+                    ownerMemberId: 12
+                    ownerName: 王劲松
+                    ownerUserId: 2
+                    deadline: '2026-12-05'
+                    status: CONFIRMED
+                    sourceRef: P2
+                    confirmable: false
+                    blockReasons: []
+                    createdAt: '2026-12-03T10:05:00+08:00'
+                    updatedAt: '2026-12-03T21:45:00+08:00'
+                    confirmedAt: '2026-12-03T21:45:00+08:00'
+        '400':
+          description: 非法状态流转或截止时间非法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                badDeadline:
+                  value:
+                    code: ACTION_002
+                    message: 截止时间不能早于会议日期
+                    traceId: 4d5e6f70-8192-a3b4-c5d6-e7f8091a2b3c
+                    details:
+                      - field: deadline
+                        reason: before meetingDate
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 业务冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                ownerMissing:
+                  summary: 负责人未绑定
+                  value:
+                    code: ACTION_001
+                    message: 负责人未绑定，无法确认
+                    traceId: 5e6f7081-92a3-b4c5-d6e7-f8091a2b3c4d
+                    details:
+                      - field: ownerMemberId
+                        reason: required
+                statusChanged:
+                  summary: 条件更新影响 0 行
+                  value:
+                    code: ACTION_003
+                    message: 行动项状态已变化，请刷新后重试
+                    traceId: 6f708192-a3b4-c5d6-e7f8-091a2b3c4d5e
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/questions:
+    get:
+      tags: [Questions]
+      summary: 追问列表
+      operationId: listQuestions
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 追问列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionListResponse'
+              examples:
+                standard:
+                  value:
+                    meetingId: 101
+                    items:
+                      - id: 301
+                        actionItemId: 502
+                        field: OWNER_MEMBER_ID
+                        prompt: 「补齐数据库索引设计」由谁负责？
+                        options:
+                          - value: '11'
+                            label: 梁峻豪
+                          - value: '12'
+                            label: 王劲松
+                          - value: '13'
+                            label: 陈晨
+                        status: OPEN
+                        answer: null
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        answeredAt: null
+                      - id: 302
+                        actionItemId: 504
+                        field: OWNER_MEMBER_ID
+                        prompt: 「出答辩 PPT 初稿」由谁负责？
+                        options:
+                          - value: '11'
+                            label: 梁峻豪
+                          - value: '12'
+                            label: 王劲松
+                          - value: '13'
+                            label: 陈晨
+                        status: OPEN
+                        answer: null
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        answeredAt: null
+                      - id: 303
+                        actionItemId: 504
+                        field: DEADLINE
+                        prompt: 「出答辩 PPT 初稿」的截止时间？
+                        options: []
+                        status: OPEN
+                        answer: null
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        answeredAt: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/questions/{id}/answer:
+    post:
+      tags: [Questions]
+      summary: 回答追问并回填
+      description: answer 与 optionValue 至少传一个；都传时以 optionValue 为准。已关闭返回 409 QUESTION_001。
+      operationId: answerQuestion
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionAnswerRequest'
+            examples:
+              option:
+                summary: 选择成员
+                value:
+                  optionValue: '12'
+              freeText:
+                summary: 自由填写
+                value:
+                  answer: 王劲松
+      responses:
+        '200':
+          description: 回答结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionAnswerResponse'
+              examples:
+                answered:
+                  value:
+                    id: 301
+                    status: ANSWERED
+                    appliedTo:
+                      actionItemId: 502
+                      ownerMemberId: 12
+                      deadline: null
+                    answeredAt: '2026-12-03T21:40:00+08:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 问题不存在或无权访问
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                notFound:
+                  value:
+                    code: QUESTION_002
+                    message: 追问不存在
+                    traceId: 708192a3-b4c5-d6e7-f809-1a2b3c4d5e6f
+        '409':
+          description: 问题已关闭
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                closed:
+                  value:
+                    code: QUESTION_001
+                    message: 追问已关闭，不能重复回答
+                    traceId: 8192a3b4-c5d6-e7f8-091a-2b3c4d5e6f70
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/questions/{id}/skip:
+    post:
+      tags: [Questions]
+      summary: 跳过追问
+      description: 跳过不删除行动项，行动项保留 PENDING。
+      operationId: skipQuestion
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            examples:
+              empty:
+                value: {}
+      responses:
+        '200':
+          description: 已跳过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSkipResponse'
+              examples:
+                skipped:
+                  value:
+                    id: 302
+                    status: SKIPPED
+                    skippedAt: '2026-12-03T21:41:00+08:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 问题已关闭
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                closed:
+                  value:
+                    code: QUESTION_001
+                    message: 追问已关闭，不能重复跳过
+                    traceId: 92a3b4c5-d6e7-f809-1a2b-3c4d5e6f7081
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meetings/{id}/export:
+    post:
+      tags: [Export]
+      summary: 导出纪要
+      description: 本期只支持 MARKDOWN；直接返回文件内容，由前端 Blob 下载。
+      operationId: exportMeeting
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+            examples:
+              markdown:
+                value:
+                  format: MARKDOWN
+      responses:
+        '200':
+          description: 导出内容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResponse'
+              examples:
+                markdown:
+                  value:
+                    fileName: 11月项目周会-纪要.md
+                    contentType: 'text/markdown;charset=UTF-8'
+                    content: |
+                      # 11月项目周会
+
+                      - 日期：2026-11-20
+                      - 时长：48 分钟
+
+                      ## 议题
+                      - 接口契约冻结与前后端联调安排 [P1]
+                      - 数据库索引与演示数据准备 [P2]
+
+                      ## 结论
+                      - 12月3日10:30冻结 OpenAPI v0.1 [P3]
+                      - 行动项缺负责人时不允许确认，先回答追问 [P4]
+
+                      ## 争议
+                      - 导出是否首期支持 Excel，暂未达成一致 [P6]
+
+                      ## 待确认
+                      - 答辩 PPT 初稿负责人待定 [P7]
+
+                      ## 行动项
+                      - [PENDING] 冻结 OpenAPI 契约并补示例 / 梁峻豪 / 2026-12-04
+                      - [PENDING] 补齐数据库索引设计 / 未指定 / 2026-12-03
+        '400':
+          description: 不支持的格式
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                badFormat:
+                  value:
+                    code: EXPORT_001
+                    message: 暂不支持该导出格式
+                    traceId: a3b4c5d6-e7f8-091a-2b3c-4d5e6f708192
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: 工作台聚合
+      description: 一次返回最近会议、今日待办、完成率与 Agent 健康度，避免前端 5 次查询。
+      operationId: getDashboardSummary
+      responses:
+        '200':
+          description: 工作台数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+              examples:
+                demo:
+                  value:
+                    meetingCount: 6
+                    pendingActionCount: 3
+                    completionRate: 0.5
+                    recentMeetings:
+                      - id: 101
+                        title: 11月项目周会
+                        meetingDate: '2026-11-20'
+                        status: READY
+                        actionCount: 4
+                        pendingCount: 2
+                      - id: 102
+                        title: 12月冲刺启动会
+                        meetingDate: '2026-12-01'
+                        status: DRAFT
+                        actionCount: 0
+                        pendingCount: 0
+                    todayTodos:
+                      - id: 501
+                        task: 冻结 OpenAPI 契约并补示例
+                        meetingId: 101
+                        deadline: '2026-12-04'
+                        status: PENDING
+                      - id: 502
+                        task: 补齐数据库索引设计
+                        meetingId: 101
+                        deadline: '2026-12-03'
+                        status: PENDING
+                    agentHealth:
+                      successRate: 0.97
+                      totalRuns: 32
+                      lastRunAt: '2026-12-03T21:12:00+08:00'
+                      lastStatus: SUCCESS
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/stats:
+    get:
+      tags: [Admin]
+      summary: 后台统计
+      description: 仅 ADMIN；只读聚合，不返回会议原文/提示词。
+      operationId: getAdminStats
+      responses:
+        '200':
+          description: 统计数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStats'
+              examples:
+                demo:
+                  value:
+                    userCount: 8
+                    meetingCount: 6
+                    agentRunCount: 32
+                    successRate: 0.97
+                    trend7d:
+                      - date: '2026-11-27'
+                        meetings: 1
+                        runs: 3
+                      - date: '2026-11-28'
+                        meetings: 0
+                        runs: 0
+                      - date: '2026-11-29'
+                        meetings: 2
+                        runs: 5
+                      - date: '2026-11-30'
+                        meetings: 1
+                        runs: 4
+                      - date: '2026-12-01'
+                        meetings: 1
+                        runs: 6
+                      - date: '2026-12-02'
+                        meetings: 0
+                        runs: 2
+                      - date: '2026-12-03'
+                        meetings: 1
+                        runs: 7
+                    modelShare:
+                      - model: deepseek-chat
+                        runs: 28
+                      - model: rule
+                        runs: 4
+                    recentRuns:
+                      - id: 9001
+                        meetingId: 101
+                        stage: DONE
+                        model: deepseek-chat
+                        status: SUCCESS
+                        latencyMs: 18320
+                        createdAt: '2026-12-03T21:12:00+08:00'
+                      - id: 9000
+                        meetingId: 100
+                        stage: ACTIONS
+                        model: deepseek-chat
+                        status: FAILED
+                        latencyMs: 45120
+                        createdAt: '2026-12-02T20:40:00+08:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: 后台用户列表（P1）
+      description: 仅 ADMIN；只读，不返回密码哈希与会议原文。
+      operationId: listAdminUsers
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 用户名/姓名模糊搜索
+          schema:
+            type: string
+            maxLength: 40
+        - name: role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Role'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: 用户列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListResponse'
+              examples:
+                list:
+                  value:
+                    items:
+                      - id: 1
+                        username: demo
+                        displayName: 梁峻豪
+                        role: USER
+                        status: ACTIVE
+                        meetingCount: 4
+                        createdAt: '2026-11-23T09:00:00+08:00'
+                      - id: 2
+                        username: admin
+                        displayName: 系统管理员
+                        role: ADMIN
+                        status: ACTIVE
+                        meetingCount: 0
+                        createdAt: '2026-11-23T09:00:00+08:00'
+                    total: 2
+                    page: 1
+                    size: 20
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: 资源 ID
+      schema:
+        type: integer
+        format: int64
+    Page:
+      name: page
+      in: query
+      required: false
+      description: 页码，从 1 开始
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Size:
+      name: size
+      in: query
+      required: false
+      description: 每页条数，最大 100
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    BadRequest:
+      description: 参数校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            validation:
+              value:
+                code: COMMON_400
+                message: 参数校验失败
+                traceId: b4c5d6e7-f809-1a2b-3c4d-5e6f708192a3
+                details:
+                  - field: title
+                    reason: 不能为空
+    Unauthorized:
+      description: 未登录或令牌无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            unauthorized:
+              value:
+                code: AUTH_002
+                message: 登录已过期，请重新登录
+                traceId: c5d6e7f8-091a-2b3c-4d5e-6f708192a3b4
+    Forbidden:
+      description: 无权限
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            forbidden:
+              value:
+                code: AUTH_004
+                message: 需要管理员权限
+                traceId: d6e7f809-1a2b-3c4d-5e6f-708192a3b4c5
+    NotFound:
+      description: 资源不存在或无权访问
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            notFound:
+              value:
+                code: MEETING_004
+                message: 会议不存在或无权访问
+                traceId: e7f8091a-2b3c-4d5e-6f70-8192a3b4c5d6
+    Conflict:
+      description: 业务状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            conflict:
+              value:
+                code: MEETING_005
+                message: 当前会议状态不允许该操作
+                traceId: f8091a2b-3c4d-5e6f-7081-92a3b4c5d6e7
+    UnprocessableEntity:
+      description: 模型输出非法且回退失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            agentInvalid:
+              value:
+                code: AGENT_002
+                message: 模型输出格式非法，规则回退也失败
+                traceId: 091a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8
+    InternalError:
+      description: 服务器内部错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            internal:
+              value:
+                code: COMMON_500
+                message: 服务器内部错误，请稍后重试
+                traceId: 1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809
+
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code:
+          type: string
+          example: ACTION_001
+        message:
+          type: string
+          example: 负责人未绑定，无法确认
+        traceId:
+          type: string
+          format: uuid
+          example: b7c2f0a1-6d0e-4a5f-9c1d-2f7a8e9b0c11
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+
+    ErrorDetail:
+      type: object
+      required: [field, reason]
+      properties:
+        field:
+          type: string
+          example: ownerMemberId
+        reason:
+          type: string
+          example: required
+
+    Role:
+      type: string
+      enum: [USER, ADMIN]
+
+    UserStatus:
+      type: string
+      enum: [ACTIVE, DISABLED]
+
+    User:
+      type: object
+      required: [id, username, displayName, role, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        username:
+          type: string
+          example: demo
+        displayName:
+          type: string
+          example: 梁峻豪
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: demo
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          example: Demo@123
+
+    LoginResponse:
+      type: object
+      required: [token, expiresIn, user]
+      properties:
+        token:
+          type: string
+        expiresIn:
+          type: integer
+          description: 有效期，秒
+          example: 7200
+        user:
+          $ref: '#/components/schemas/User'
+
+    MeetingStatus:
+      type: string
+      enum: [DRAFT, PROCESSING, READY, FAILED]
+
+    MeetingMemberInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: 梁峻豪
+        alias:
+          type: string
+          maxLength: 40
+          example: 小梁
+
+    MeetingMember:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        alias:
+          type: string
+          nullable: true
+        userId:
+          type: integer
+          format: int64
+          nullable: true
+
+    MeetingCreateRequest:
+      type: object
+      required: [title, meetingDate, durationMin, rawText]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: 11月项目周会
+        meetingDate:
+          type: string
+          format: date
+          example: '2026-11-20'
+        durationMin:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          example: 48
+        members:
+          type: array
+          maxItems: 50
+          description: 可选；不传时只从正文说话人推断
+          items:
+            $ref: '#/components/schemas/MeetingMemberInput'
+        rawText:
+          type: string
+          minLength: 20
+          maxLength: 20000
+          example: 梁峻豪：今天主要过三件事：接口契约、数据库索引、答辩材料。
+
+    MeetingCreateResponse:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 101
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+
+    MeetingListItem:
+      type: object
+      required: [id, title, meetingDate, durationMin, status, actionCount, pendingCount, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        meetingDate:
+          type: string
+          format: date
+        durationMin:
+          type: integer
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+        actionCount:
+          type: integer
+        pendingCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    MeetingListResponse:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingListItem'
+        total:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+
+    MeetingDetail:
+      type: object
+      required: [id, title, meetingDate, durationMin, status, rawText, members, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        meetingDate:
+          type: string
+          format: date
+        durationMin:
+          type: integer
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+        rawText:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingMember'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProcessResponse:
+      type: object
+      required: [meetingId, runId, status]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        runId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+
+    AgentStage:
+      type: string
+      enum: [QUEUED, CLEANING, MINUTES, ACTIONS, QUESTIONS, DONE]
+
+    ProgressResponse:
+      type: object
+      required: [meetingId, runId, status, stage, elapsedMs, ready, failed]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        runId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+        stage:
+          $ref: '#/components/schemas/AgentStage'
+        elapsedMs:
+          type: integer
+          format: int64
+        ready:
+          type: boolean
+        failed:
+          type: boolean
+        errorCode:
+          type: string
+          nullable: true
+
+    SectionType:
+      type: string
+      enum: [TOPIC, CONCLUSION, DISPUTE, PENDING]
+
+    MinutesItem:
+      type: object
+      required: [id, seq, content, refs, confidence]
+      properties:
+        id:
+          type: integer
+          format: int64
+        seq:
+          type: integer
+        content:
+          type: string
+        refs:
+          type: array
+          items:
+            type: string
+          example: [P1]
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+
+    MinutesSection:
+      type: object
+      required: [type, title, seq, items]
+      properties:
+        type:
+          $ref: '#/components/schemas/SectionType'
+        title:
+          type: string
+        seq:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MinutesItem'
+
+    MinutesResponse:
+      type: object
+      required: [meetingId, status, sections]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+        sections:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/MinutesSection'
+
+    TranscriptSegment:
+      type: object
+      required: [refCode, speaker, content, startMs]
+      properties:
+        refCode:
+          type: string
+          example: P1
+        speaker:
+          type: string
+        content:
+          type: string
+        startMs:
+          type: integer
+          format: int64
+
+    TranscriptResponse:
+      type: object
+      required: [meetingId, items]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptSegment'
+
+    ActionStatus:
+      type: string
+      enum: [PENDING, CONFIRMED, IN_PROGRESS, DONE, CANCELLED]
+
+    ActionItem:
+      type: object
+      required: [id, meetingId, task, status, confirmable, blockReasons, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        meetingId:
+          type: integer
+          format: int64
+        task:
+          type: string
+        ownerMemberId:
+          type: integer
+          format: int64
+          nullable: true
+        ownerName:
+          type: string
+          nullable: true
+        ownerUserId:
+          type: integer
+          format: int64
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+        sourceRef:
+          type: string
+          nullable: true
+        confirmable:
+          type: boolean
+          description: 是否可确认；由后端根据负责人、截止时间、状态计算
+        blockReasons:
+          type: array
+          description: 不可确认的原因，前端直接展示
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ActionStats:
+      type: object
+      required: [total, pending, confirmed, inProgress, done, cancelled, completionRate]
+      properties:
+        total:
+          type: integer
+        pending:
+          type: integer
+        confirmed:
+          type: integer
+        inProgress:
+          type: integer
+        done:
+          type: integer
+        cancelled:
+          type: integer
+        completionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: done / (confirmed + inProgress + done)；分母为 0 时返回 0
+
+    ActionListResponse:
+      type: object
+      required: [meetingId, items, stats]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionItem'
+        stats:
+          $ref: '#/components/schemas/ActionStats'
+
+    ActionCommand:
+      type: string
+      enum: [UPDATE, CONFIRM, CANCEL, START, DONE]
+
+    ActionPatchRequest:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionCommand'
+        task:
+          type: string
+          minLength: 1
+          maxLength: 500
+        ownerMemberId:
+          type: integer
+          format: int64
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+
+    BatchConfirmRequest:
+      type: object
+      required: [ids]
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: integer
+            format: int64
+
+    BatchResult:
+      type: object
+      required: [id, success]
+      properties:
+        id:
+          type: integer
+          format: int64
+        success:
+          type: boolean
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+
+    BatchConfirmResponse:
+      type: object
+      required: [results, successCount, failedCount]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchResult'
+        successCount:
+          type: integer
+        failedCount:
+          type: integer
+
+    QuestionField:
+      type: string
+      enum: [OWNER_MEMBER_ID, DEADLINE, TASK]
+
+    QuestionStatus:
+      type: string
+      enum: [OPEN, ANSWERED, SKIPPED]
+
+    QuestionOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+
+    Question:
+      type: object
+      required: [id, actionItemId, field, prompt, options, status, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        actionItemId:
+          type: integer
+          format: int64
+        field:
+          $ref: '#/components/schemas/QuestionField'
+        prompt:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        answer:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        answeredAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    QuestionListResponse:
+      type: object
+      required: [meetingId, items]
+      properties:
+        meetingId:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Question'
+
+    QuestionAnswerRequest:
+      type: object
+      additionalProperties: false
+      description: answer 与 optionValue 至少传一个
+      anyOf:
+        - required: [answer]
+        - required: [optionValue]
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 500
+          nullable: true
+        optionValue:
+          type: string
+          maxLength: 64
+
+    AppliedTo:
+      type: object
+      required: [actionItemId]
+      properties:
+        actionItemId:
+          type: integer
+          format: int64
+        ownerMemberId:
+          type: integer
+          format: int64
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+
+    QuestionAnswerResponse:
+      type: object
+      required: [id, status, appliedTo, answeredAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        appliedTo:
+          $ref: '#/components/schemas/AppliedTo'
+        answeredAt:
+          type: string
+          format: date-time
+
+    QuestionSkipResponse:
+      type: object
+      required: [id, status, skippedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        skippedAt:
+          type: string
+          format: date-time
+
+    ExportFormat:
+      type: string
+      enum: [MARKDOWN]
+
+    ExportRequest:
+      type: object
+      required: [format]
+      additionalProperties: false
+      properties:
+        format:
+          $ref: '#/components/schemas/ExportFormat'
+
+    ExportResponse:
+      type: object
+      required: [fileName, contentType, content]
+      properties:
+        fileName:
+          type: string
+        contentType:
+          type: string
+        content:
+          type: string
+
+    RecentMeeting:
+      type: object
+      required: [id, title, meetingDate, status, actionCount, pendingCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        meetingDate:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/MeetingStatus'
+        actionCount:
+          type: integer
+        pendingCount:
+          type: integer
+
+    TodoItem:
+      type: object
+      required: [id, task, meetingId, deadline, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        task:
+          type: string
+        meetingId:
+          type: integer
+          format: int64
+        deadline:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ActionStatus'
+
+    AgentRunStatus:
+      type: string
+      enum: [RUNNING, SUCCESS, FAILED]
+
+    AgentHealth:
+      type: object
+      required: [successRate, totalRuns]
+      properties:
+        successRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        totalRuns:
+          type: integer
+        lastRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastStatus:
+          type: string
+          nullable: true
+          enum: [RUNNING, SUCCESS, FAILED]
+
+    DashboardSummary:
+      type: object
+      required: [meetingCount, pendingActionCount, completionRate, recentMeetings, todayTodos, agentHealth]
+      properties:
+        meetingCount:
+          type: integer
+        pendingActionCount:
+          type: integer
+        completionRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        recentMeetings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentMeeting'
+        todayTodos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TodoItem'
+        agentHealth:
+          $ref: '#/components/schemas/AgentHealth'
+
+    TrendPoint:
+      type: object
+      required: [date, meetings, runs]
+      properties:
+        date:
+          type: string
+          format: date
+        meetings:
+          type: integer
+        runs:
+          type: integer
+
+    ModelShare:
+      type: object
+      required: [model, runs]
+      properties:
+        model:
+          type: string
+        runs:
+          type: integer
+
+    AgentRunSummary:
+      type: object
+      required: [id, meetingId, stage, model, status, latencyMs, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        meetingId:
+          type: integer
+          format: int64
+        stage:
+          $ref: '#/components/schemas/AgentStage'
+        model:
+          type: string
+        status:
+          $ref: '#/components/schemas/AgentRunStatus'
+        latencyMs:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminStats:
+      type: object
+      required: [userCount, meetingCount, agentRunCount, successRate, trend7d, modelShare, recentRuns]
+      properties:
+        userCount:
+          type: integer
+        meetingCount:
+          type: integer
+        agentRunCount:
+          type: integer
+        successRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        trend7d:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+        modelShare:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelShare'
+        recentRuns:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRunSummary'
+
+    AdminUser:
+      type: object
+      required: [id, username, displayName, role, status, meetingCount, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        displayName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        meetingCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminUserListResponse:
+      type: object
+      required: [items, total, page, size]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUser'
+        total:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer

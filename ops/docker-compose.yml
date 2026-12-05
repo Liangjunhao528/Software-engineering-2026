@@ -1,0 +1,38 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: meetingaction-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: meetingaction
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - meetingaction-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: meetingaction-backend
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/meetingaction?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      DB_USER: root
+      DB_PASSWORD: root
+      JWT_SECRET: change-me-in-container-only-32-bytes-min
+      AGENT_MODE: mock
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  meetingaction-mysql:

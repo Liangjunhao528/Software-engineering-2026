@@ -1,0 +1,110 @@
+{
+  "sections": [
+    {
+      "type": "TOPIC",
+      "items": [
+        {
+          "content": "接口契约冻结",
+          "refs": ["P1"],
+          "confidence": 0.96
+        },
+        {
+          "content": "数据库索引设计",
+          "refs": ["P1"],
+          "confidence": 0.92
+        },
+        {
+          "content": "答辩材料准备",
+          "refs": ["P1"],
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "type": "CONCLUSION",
+      "items": [
+        {
+          "content": "12月3日10:30前冻结 OpenAPI v0.1，前端在冻结前先用 Mock 并行开发。",
+          "refs": ["P3"],
+          "confidence": 0.94
+        },
+        {
+          "content": "首期导出采用 Markdown，导出的纪要可直接贴进周报。",
+          "refs": ["P6"],
+          "confidence": 0.9
+        },
+        {
+          "content": "行动项缺负责人时不允许确认，先生成追问补全。",
+          "refs": ["P4"],
+          "confidence": 0.93
+        }
+      ]
+    },
+    {
+      "type": "DISPUTE",
+      "items": [
+        {
+          "content": "行动项截止时间是否统一默认下周一，会上提出但未拍板。",
+          "refs": ["P2"],
+          "confidence": 0.72
+        }
+      ]
+    },
+    {
+      "type": "PENDING",
+      "items": [
+        {
+          "content": "答辩 PPT 初稿由谁负责，会上未确定，留待下周。",
+          "refs": ["P7"],
+          "confidence": 0.88
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "task": "冻结 OpenAPI 契约并补齐示例",
+      "ownerName": "梁峻豪",
+      "deadline": "2026-12-04",
+      "sourceRef": "P3"
+    },
+    {
+      "task": "补齐数据库索引设计",
+      "ownerName": null,
+      "deadline": "2026-12-03",
+      "sourceRef": "P1"
+    },
+    {
+      "task": "完成行动项批量确认与追问抽屉",
+      "ownerName": "王劲松",
+      "deadline": "2026-12-05",
+      "sourceRef": "P4"
+    },
+    {
+      "task": "出答辩 PPT 初稿",
+      "ownerName": null,
+      "deadline": null,
+      "sourceRef": "P7"
+    }
+  ],
+  "questions": [
+    {
+      "actionIndex": 1,
+      "field": "OWNER_MEMBER_ID",
+      "prompt": "「补齐数据库索引设计」由谁负责？",
+      "options": ["梁峻豪", "王劲松", "陈晨"]
+    },
+    {
+      "actionIndex": 3,
+      "field": "OWNER_MEMBER_ID",
+      "prompt": "「出答辩 PPT 初稿」由谁负责？",
+      "options": ["梁峻豪", "王劲松", "陈晨"]
+    },
+    {
+      "actionIndex": 3,
+      "field": "DEADLINE",
+      "prompt": "「出答辩 PPT 初稿」的截止时间？",
+      "options": ["2026-12-05", "2026-12-06", "下周"]
+    }
+  ]
+}
