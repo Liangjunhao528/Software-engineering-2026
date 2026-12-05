@@ -49,3 +49,13 @@
 ## 14 步冒烟
 
 `scripts/smoke.ps1` 全部通过，原始输出见 `docs/evidence/smoke-2026-12-05.txt`。
+
+## 契约复核（2026-12-05）
+
+使用 `api/openapi.yaml` 的组件 schema 对真实响应做 JSON Schema 校验，并补测边界与错误分支：
+
+- 响应体校验：33/33 通过（登录、会议、纪要、转写、行动项、追问、导出、工作台、管理端、5 类错误响应）。
+- 边界/错误矩阵：43/43 通过（401/403/404/409、分页上限、创建字段边界、未知字段、DRAFT 读取、重复整理、行动项状态机、批量部分成功、追问关闭、导出格式）。
+- 修复项：`ApiError.details` 为空时不再输出 `null`；DRAFT 会议转写返回 `MEETING_003`；非法 `action` 命令返回 `COMMON_400`；行动项命令在 OpenAPI 文档中输出枚举。
+- 在线文档：`/v3/api-docs` 共 20 个 path（契约 19 个 + `/api/health`），20/20 契约操作均存在；`/v3/api-docs` 与 Swagger UI 可访问。
+- 说明：`/api/health` 是任务要求的探活接口，不在契约 19 个 path 中；非契约方法（如 `GET /export`）不在本次契约校验范围。

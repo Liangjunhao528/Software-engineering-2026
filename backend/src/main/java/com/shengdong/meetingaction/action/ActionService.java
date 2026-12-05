@@ -66,7 +66,7 @@ public class ActionService {
             case "CANCEL" -> transition(action, "CANCELLED", List.of("PENDING", "CONFIRMED"));
             case "START" -> transition(action, "IN_PROGRESS", List.of("CONFIRMED"));
             case "DONE" -> transition(action, "DONE", List.of("IN_PROGRESS"));
-            default -> throw new ApiException(ErrorCode.ACTION_004, "不支持的动作命令: " + command);
+            default -> throw new ApiException(ErrorCode.COMMON_400, "不支持的动作命令: " + command);
         }
         return view(requireAction(id));
     }

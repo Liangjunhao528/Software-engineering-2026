@@ -25,7 +25,7 @@ public final class MeetingDtos {
             @NotNull LocalDate meetingDate,
             @NotNull @Min(1) @Max(1440) Integer durationMin,
             @NotBlank @Size(min = 20, max = 20000) String rawText,
-            @Valid @Size(max = 50) List<MemberRequest> members) {
+            @Valid @Size(max = 50) List<@NotNull MemberRequest> members) {
     }
 
     public record MeetingCreateResponse(Long id, String status) {

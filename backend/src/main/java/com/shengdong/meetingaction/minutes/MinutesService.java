@@ -65,6 +65,9 @@ public class MinutesService {
     @Transactional(readOnly = true)
     public MinutesDtos.TranscriptResponse transcript(Long meetingId, CurrentUser user) {
         Meeting meeting = meetingService.requireOwned(meetingId, user);
+        if (!"READY".equals(meeting.getStatus())) {
+            throw new ApiException(ErrorCode.MEETING_003);
+        }
         List<TranscriptSegment> segments = transcriptMapper.selectList(
                 new LambdaQueryWrapper<TranscriptSegment>()
                         .eq(TranscriptSegment::getMeetingId, meetingId)

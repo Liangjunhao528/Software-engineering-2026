@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -29,6 +30,7 @@ public final class ActionDtos {
 
     public static class ActionPatchRequest {
         @NotNull
+        @Schema(allowableValues = {"UPDATE", "CONFIRM", "CANCEL", "START", "DONE"})
         private String action;
         @Size(min = 1, max = 500)
         private String task;
@@ -73,16 +75,18 @@ public final class ActionDtos {
             this.deadlinePresent = true;
         }
 
+        @Schema(hidden = true)
         public boolean isOwnerMemberIdPresent() {
             return ownerMemberIdPresent;
         }
 
+        @Schema(hidden = true)
         public boolean isDeadlinePresent() {
             return deadlinePresent;
         }
     }
 
-    public record BatchConfirmRequest(@NotEmpty @Size(max = 100) List<Long> ids) {
+    public record BatchConfirmRequest(@NotEmpty @Size(max = 100) List<@NotNull Long> ids) {
     }
 
     public record BatchResult(Long id, boolean success, String code, String message) {
