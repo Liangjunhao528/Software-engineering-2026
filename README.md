@@ -1,49 +1,91 @@
 # MeetingAction Alpha 冲刺
 
-“会议行动项闭环”团队项目 Alpha 版本。后端按 `api/openapi.yaml` 契约实现，前端为同期骨架，不改动契约文件。
+“声动 · 议行”团队项目 Alpha 成品：会议文字 → 四段纪要（议题/结论/争议/待确认）→ 行动项 → 追问补全 → Markdown 导出 → 工作台/管理后台。
+
+本目录是最终工程：`api/` 为契约，`backend/` 为 Spring Boot 服务，`frontend/` 为完整 Vue 3 应用；团队提交快照另存于工作区 `最终成品/`（不纳入本仓库）。
 
 ## 目录
 
 ```
 alpha/
-├── api/                 # 冻结的 OpenAPI 契约、示例、变更记录
+├── api/                 # OpenAPI 3.0.3 契约、示例、CHANGELOG
 ├── backend/             # Spring Boot 3.3.5 + MyBatis-Plus + Flyway + MySQL
-├── frontend/            # Vite + Vue 3 前端骨架（契约驱动）
+├── frontend/            # Vue 3 + Vite + TypeScript + Pinia + Element Plus
 ├── ops/                 # 本地/容器化部署说明
-├── scripts/smoke.ps1    # 14 步端到端冒烟脚本
-└── docs/                # 每日日志、联调记录、验收证据
+├── scripts/smoke.ps1    # 14 步端到端冒烟
+├── docs/                # 每日日志、联调记录、验收证据
+└── README.md
 ```
 
 ## 环境
 
-- JDK 17+（本机使用 JDK 21）
+- JDK 17+（本机 JDK 21）
 - Maven 3.9+
-- MySQL 8.0+（本机使用 MySQL 9.7）
-- 可选：Node.js 20+ / pnpm（前端）
+- MySQL 8.0+（本机 MySQL 9.7）
+- Node.js 20+、pnpm 11+
+- 可选：Docker（仅 `ops/docker-compose.yml` 参考，本次未实际拉起）
 
-## 启动后端
+## 启动（本地开发，推荐）
+
+### 1. 建库
 
 ```powershell
-# 1. 建库（Flyway 会自动建表并写入种子数据）
 mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS meetingaction DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
 
-# 2. 启动
-cd alpha/backend
+### 2. 启动后端
+
+```powershell
+cd backend
 $env:DB_USER="root"
-$env:DB_PASSWORD="你的密码"
+$env:DB_PASSWORD="你的密码"   # 本机默认 root/root
 mvn spring-boot:run
 ```
 
-默认地址 `http://localhost:8080`，健康检查：
+启动时由 `FlywayConfig` 自动执行 `db/migration/V1__schema.sql`、`V2__seed.sql`。健康检查：
 
 ```powershell
 curl.exe http://localhost:8080/api/health
 # {"status":"UP","service":"meetingaction"}
 ```
 
-可用环境变量：
+Swagger UI：`http://localhost:8080/swagger-ui/index.html`。
 
-| 变量 | 默认值 | 说明 |
+### 3. 启动前端
+
+```powershell
+cd frontend
+pnpm install --node-linker=hoisted --frozen-lockfile
+pnpm dev
+```
+
+打开 `http://localhost:5173`。Vite 将 `/api` 代理到 `http://localhost:8080`。
+
+> 若仍报 `Cannot find package 'rollup'/'esbuild'`，删除 `node_modules` 后重新执行上面的安装命令；这是 pnpm junction 布局问题，不是项目代码问题。
+
+### 4. 登录
+
+| 账号 | 密码 | 角色 |
+|---|---|---|
+| `demo` | `Demo@123` | USER，梁峻豪 |
+| `wangjinsong` | `Demo@123` | USER，王劲松 |
+| `admin` | `Admin@123` | ADMIN |
+
+演示脚本：登录 `demo` → 工作台 → 会议空间 → 打开“11月项目周会”或新建会议 → 开始整理 → 四段纪要 → 行动项确认/追问 → 导出 Markdown；再用 `admin` 看管理后台。
+
+## 无后端演示（Mock）
+
+```powershell
+cd frontend
+pnpm install --node-linker=hoisted --frozen-lockfile
+pnpm dev:mock
+```
+
+页面会标记“本地模拟数据”，数据在 localStorage。Mock 只用于页面演示，不是真实 Agent 结果。
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
 |---|---|---|
 | `DB_URL` | `jdbc:mysql://localhost:3306/meetingaction?...` | JDBC 地址 |
 | `DB_USER` | `root` | 数据库用户 |
@@ -51,59 +93,37 @@ curl.exe http://localhost:8080/api/health
 | `JWT_SECRET` | 本地占位值 | 生产必须替换为 ≥32 字节随机串 |
 | `AGENT_MODE` | `mock` | `mock` / `rule` / `llm` |
 | `AGENT_BASE_URL` | 空 | `llm` 模式下的 Dify/兼容接口地址 |
-
-种子账号：
-
-- `demo / Demo@123`（USER，梁峻豪）
-- `admin / Admin@123`（ADMIN）
-- `wangjinsong / Demo@123`（USER，王劲松）
+| `VITE_USE_MOCK` | `false` | 前端是否走本地 Mock |
+| `VITE_API_TARGET` | `http://localhost:8080` | Vite 代理目标 |
 
 ## 智能体三种模式
 
-- `mock`：默认。读取 `backend/src/main/resources/agent-output.json`，用于联调/演示，固定产出四段纪要、4 个行动项、3 个追问。
+- `mock`：默认，读取 `backend/src/main/resources/agent-output.json`，固定四段纪要、4 个行动项、3 个追问，用于联调/演示。
 - `rule`：本地规则抽取，无外部依赖。
-- `llm`：调用 `AGENT_BASE_URL`，60 秒超时；失败时自动回退到 `rule`，仍不合法才返回 `AGENT_002`。
+- `llm`：调用 `AGENT_BASE_URL`，60 秒超时；失败自动回退 `rule`，仍不合法返回 `AGENT_002`。
 
-`llm` 模式下模型调用不占用数据库事务；只有校验通过后才在一个事务里写纪要、行动项、追问并置为 `READY`。
+模型调用在数据库事务外；JSON 校验通过后才在短事务里写纪要、行动项、追问并置 `READY`。
 
-## API 文档
-
-- Swagger UI：`http://localhost:8080/swagger-ui/index.html`
-- OpenAPI JSON：`http://localhost:8080/v3/api-docs`
-- 契约源文件：`api/openapi.yaml`（唯一事实来源，后端不改契约）
-
-除 `POST /api/auth/login` 外，所有接口都需要 `Authorization: Bearer <token>`。错误统一为：
-
-```json
-{"code":"ACTION_001","message":"缺少负责人，无法确认","traceId":"...","details":[]}
-```
-
-## 冒烟验证
-
-后端启动后，在仓库根目录执行：
+## 验证
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/smoke.ps1
-```
-
-脚本会新建一场会议并走完“创建 → 异步整理 → 四段纪要 → 行动项确认 → 导出 Markdown”主链路，不修改种子会议 101。
-
-## 数据库
-
-- 迁移：`backend/src/main/resources/db/migration/V1__schema.sql`、`V2__seed.sql`
-- Flyway 在空库/已有库上自动执行；测试环境可设置 `DB_URL` 指向独立库。
-- 表：`sys_user`、`meeting`、`meeting_member`、`transcript_segment`、`minutes_section`、`minutes_item`、`action_item`、`clarify_question`、`notification`、`agent_run`。
-
-## 测试
-
-```powershell
+# 后端单测
 cd backend
 mvn test
+
+# 后端启动后，仓库根目录跑 14 步冒烟
+powershell -ExecutionPolicy Bypass -File scripts/smoke.ps1
+
+# 前端类型检查 + 生产构建
+cd frontend
+pnpm build
 ```
+
+2026-12-06 已完成真实后端浏览器验收：登录、工作台、列表、新建、异步整理、四段纪要、行动项、导出、admin 后台全部通过；无页面异常、无 5xx。
 
 ## 已知范围
 
-- 登录、会议、异步整理、纪要、行动项、追问、导出、工作台、管理端统计均已实现。
-- 重试接口与管理员用户列表已提供（P1 范围）。
-- 未实现：退出登录、通知列表、手动新增行动项、独立运行日志查询。
-- 前端仓库当前只有骨架页面，未在本次后端任务中改动。
+- 已实现：登录、会议、异步整理、纪要、行动项、追问、导出、工作台、管理端统计。
+- 后端提供但前端未做页面：失败任务重试、管理员用户列表。
+- 未实现：服务端退出登录、通知列表、手动新增行动项、独立运行日志查询、多租户。
+- 会议标题搜索为前端分页过滤；数据量大时应由契约增加服务端 `keyword`。

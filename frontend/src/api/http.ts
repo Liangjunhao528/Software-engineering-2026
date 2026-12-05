@@ -1,60 +1,48 @@
-import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
-
-export interface ApiError {
-  code: string;
-  message: string;
-  traceId?: string;
-  details?: unknown;
-  status?: number;
-}
-
-type ErrorBody = {
-  code?: string;
-  message?: string;
-  traceId?: string;
-  details?: unknown;
-};
-
+import axios, { type AxiosRequestConfig, type AxiosError } from "axios";
+import { ElMessage } from "element-plus";
+import type { ApiError } from "../utils/error";
+export type { ApiError } from "../utils/error";
+export const isMock = import.meta.env.VITE_USE_MOCK === "true";
 const client = axios.create({
-  baseURL: '/api',
+  baseURL: "/api",
   timeout: 15000,
-  headers: { 'Content-Type': 'application/json' }
+  headers: { "Content-Type": "application/json" },
 });
-
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
-
 client.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ErrorBody>) => {
-    const status = error.response?.status;
-    const body = error.response?.data;
-    const apiError: ApiError = {
-      code: body?.code ?? (status ? `COMMON_${status}` : 'NETWORK_ERROR'),
-      message: body?.message ?? error.message ?? '网络异常，请稍后重试',
-      traceId: body?.traceId,
-      details: body?.details,
-      status
-    };
-
-    if (status === 401 && !window.location.pathname.startsWith('/login')) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
-    }
-
-    return Promise.reject(apiError);
-  }
+  (error: AxiosError<ApiError>) =>
+    Promise.reject({
+      ...error.response?.data,
+      code:
+        error.response?.data?.code ??
+        (error.response ? `COMMON_${error.response.status}` : "NETWORK_ERROR"),
+      message: error.response?.data?.message || "服务未启动或网络异常",
+      status: error.response?.status,
+    } satisfies ApiError),
 );
-
+let redirecting = false;
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
-  const response = await client.request<T>(config);
-  return response.data;
+  try {
+    if (isMock)
+      return await (await import("../mocks/adapter")).mockRequest<T>(config);
+    return (await client.request<T>(config)).data;
+  } catch (error) {
+    const e = error as ApiError;
+    if (e.status === 401 && config.url !== "/auth/login") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      if (!redirecting) {
+        redirecting = true;
+        ElMessage.warning("登录已过期，请重新登录");
+        const target = window.location.pathname + window.location.search;
+        window.location.assign(`/login?redirect=${encodeURIComponent(target)}`);
+      }
+    }
+    throw error;
+  }
 }
-
-export default client;

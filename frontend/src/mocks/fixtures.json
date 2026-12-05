@@ -1,0 +1,353 @@
+{
+  "note": "演示夹具，仅用于本地 Mock / E2E；密码是公开演示账号，禁止用于任何真实环境。",
+  "accounts": {
+    "demo": {
+      "username": "demo",
+      "password": "Demo@123",
+      "role": "USER",
+      "user": {
+        "id": 1,
+        "username": "demo",
+        "displayName": "梁峻豪",
+        "role": "USER",
+        "status": "ACTIVE"
+      }
+    },
+    "admin": {
+      "username": "admin",
+      "password": "Admin@123",
+      "role": "ADMIN",
+      "user": {
+        "id": 2,
+        "username": "admin",
+        "displayName": "系统管理员",
+        "role": "ADMIN",
+        "status": "ACTIVE"
+      }
+    }
+  },
+  "meeting": {
+    "id": 101,
+    "title": "11月项目周会",
+    "meetingDate": "2026-11-20",
+    "durationMin": 48,
+    "status": "READY",
+    "source": "TEXT",
+    "rawText": "梁峻豪：今天主要过三件事：接口契约、数据库索引、答辩材料。\n王劲松：前端登录和工作台已经能跑，等接口字段冻结。\n陈晨：行动项的截止时间最好默认下周一，别都堆在周五。\n梁峻豪：接口这块，周四中午前把 OpenAPI 冻结，前端先用 mock 跑。\n王劲松：行动项缺负责人的时候，别让确认，直接弹一个问题。\n陈晨：导出的纪要要能直接贴进周报，Markdown 就行。\n梁峻豪：答辩 PPT 初稿谁来出？下周再定。",
+    "createdBy": 1,
+    "createdAt": "2026-11-20T09:00:00+08:00",
+    "updatedAt": "2026-11-20T09:02:00+08:00",
+    "members": [
+      { "id": 11, "name": "梁峻豪", "alias": "小梁", "userId": 1 },
+      { "id": 12, "name": "王劲松", "alias": "小王", "userId": 3 },
+      { "id": 13, "name": "陈晨", "alias": "小陈", "userId": null }
+    ]
+  },
+  "minutes": {
+    "meetingId": 101,
+    "status": "READY",
+    "sections": [
+      {
+        "type": "TOPIC",
+        "title": "议题",
+        "seq": 1,
+        "items": [
+          {
+            "id": 1001,
+            "seq": 1,
+            "content": "接口契约冻结",
+            "refs": ["P1"],
+            "confidence": 0.96
+          },
+          {
+            "id": 1002,
+            "seq": 2,
+            "content": "数据库索引设计",
+            "refs": ["P1"],
+            "confidence": 0.92
+          },
+          {
+            "id": 1003,
+            "seq": 3,
+            "content": "答辩材料准备",
+            "refs": ["P1"],
+            "confidence": 0.9
+          }
+        ]
+      },
+      {
+        "type": "CONCLUSION",
+        "title": "结论",
+        "seq": 2,
+        "items": [
+          {
+            "id": 1004,
+            "seq": 1,
+            "content": "12月3日10:30前冻结 OpenAPI v0.1，前端在冻结前先用 Mock 并行开发。",
+            "refs": ["P3"],
+            "confidence": 0.94
+          },
+          {
+            "id": 1005,
+            "seq": 2,
+            "content": "首期导出采用 Markdown，导出的纪要可直接贴进周报。",
+            "refs": ["P6"],
+            "confidence": 0.9
+          },
+          {
+            "id": 1006,
+            "seq": 3,
+            "content": "行动项缺负责人时不允许确认，先生成追问补全。",
+            "refs": ["P4"],
+            "confidence": 0.93
+          }
+        ]
+      },
+      {
+        "type": "DISPUTE",
+        "title": "争议",
+        "seq": 3,
+        "items": [
+          {
+            "id": 1007,
+            "seq": 1,
+            "content": "行动项截止时间是否统一默认下周一，会上提出但未拍板。",
+            "refs": ["P2"],
+            "confidence": 0.72
+          }
+        ]
+      },
+      {
+        "type": "PENDING",
+        "title": "待确认",
+        "seq": 4,
+        "items": [
+          {
+            "id": 1008,
+            "seq": 1,
+            "content": "答辩 PPT 初稿由谁负责，会上未确定，留待下周。",
+            "refs": ["P7"],
+            "confidence": 0.88
+          }
+        ]
+      }
+    ]
+  },
+  "transcript": {
+    "meetingId": 101,
+    "items": [
+      {
+        "refCode": "P1",
+        "speaker": "梁峻豪",
+        "content": "今天主要过三件事：接口契约、数据库索引、答辩材料。",
+        "startMs": 0
+      },
+      {
+        "refCode": "P5",
+        "speaker": "王劲松",
+        "content": "前端登录和工作台已经能跑，等接口字段冻结。",
+        "startMs": 18000
+      },
+      {
+        "refCode": "P2",
+        "speaker": "陈晨",
+        "content": "行动项的截止时间最好默认下周一，别都堆在周五。",
+        "startMs": 36000
+      },
+      {
+        "refCode": "P3",
+        "speaker": "梁峻豪",
+        "content": "接口这块，周四中午前把 OpenAPI 冻结，前端先用 mock 跑。",
+        "startMs": 54000
+      },
+      {
+        "refCode": "P4",
+        "speaker": "王劲松",
+        "content": "行动项缺负责人的时候，别让确认，直接弹一个问题。",
+        "startMs": 72000
+      },
+      {
+        "refCode": "P6",
+        "speaker": "陈晨",
+        "content": "导出的纪要要能直接贴进周报，Markdown 就行。",
+        "startMs": 96000
+      },
+      {
+        "refCode": "P7",
+        "speaker": "梁峻豪",
+        "content": "答辩 PPT 初稿谁来出？下周再定。",
+        "startMs": 120000
+      }
+    ]
+  },
+  "actions": {
+    "meetingId": 101,
+    "items": [
+      {
+        "id": 501,
+        "meetingId": 101,
+        "task": "冻结 OpenAPI 契约并补齐示例",
+        "ownerMemberId": 11,
+        "ownerName": "梁峻豪",
+        "ownerUserId": 1,
+        "deadline": "2026-12-04",
+        "status": "PENDING",
+        "sourceRef": "P3",
+        "confirmable": true,
+        "blockReasons": [],
+        "createdAt": "2026-11-20T09:02:00+08:00",
+        "updatedAt": "2026-11-20T09:02:00+08:00",
+        "confirmedAt": null
+      },
+      {
+        "id": 502,
+        "meetingId": 101,
+        "task": "补齐数据库索引设计",
+        "ownerMemberId": null,
+        "ownerName": null,
+        "ownerUserId": null,
+        "deadline": "2026-12-03",
+        "status": "PENDING",
+        "sourceRef": "P1",
+        "confirmable": false,
+        "blockReasons": ["负责人未绑定"],
+        "createdAt": "2026-11-20T09:02:00+08:00",
+        "updatedAt": "2026-11-20T09:02:00+08:00",
+        "confirmedAt": null
+      },
+      {
+        "id": 503,
+        "meetingId": 101,
+        "task": "完成行动项批量确认与追问抽屉",
+        "ownerMemberId": 12,
+        "ownerName": "王劲松",
+        "ownerUserId": 3,
+        "deadline": "2026-12-05",
+        "status": "CONFIRMED",
+        "sourceRef": "P4",
+        "confirmable": false,
+        "blockReasons": ["已确认，等待开始"],
+        "createdAt": "2026-11-20T09:02:00+08:00",
+        "updatedAt": "2026-11-20T09:05:00+08:00",
+        "confirmedAt": "2026-11-20T09:05:00+08:00"
+      },
+      {
+        "id": 504,
+        "meetingId": 101,
+        "task": "出答辩 PPT 初稿",
+        "ownerMemberId": null,
+        "ownerName": null,
+        "ownerUserId": null,
+        "deadline": null,
+        "status": "DONE",
+        "sourceRef": "P7",
+        "confirmable": false,
+        "blockReasons": ["已完成"],
+        "createdAt": "2026-11-20T09:02:00+08:00",
+        "updatedAt": "2026-11-22T18:00:00+08:00",
+        "confirmedAt": "2026-11-21T10:00:00+08:00"
+      }
+    ],
+    "stats": {
+      "total": 4,
+      "pending": 2,
+      "confirmed": 1,
+      "inProgress": 0,
+      "done": 1,
+      "cancelled": 0,
+      "completionRate": 0.5
+    }
+  },
+  "questions": {
+    "meetingId": 101,
+    "items": [
+      {
+        "id": 301,
+        "actionItemId": 502,
+        "field": "OWNER_MEMBER_ID",
+        "prompt": "「补齐数据库索引设计」由谁负责？",
+        "options": [
+          { "value": "11", "label": "梁峻豪" },
+          { "value": "12", "label": "王劲松" },
+          { "value": "13", "label": "陈晨" }
+        ],
+        "status": "OPEN",
+        "answer": null,
+        "createdAt": "2026-12-03T10:05:00+08:00",
+        "answeredAt": null
+      },
+      {
+        "id": 302,
+        "actionItemId": 504,
+        "field": "OWNER_MEMBER_ID",
+        "prompt": "「出答辩 PPT 初稿」由谁负责？",
+        "options": [
+          { "value": "11", "label": "梁峻豪" },
+          { "value": "12", "label": "王劲松" },
+          { "value": "13", "label": "陈晨" }
+        ],
+        "status": "OPEN",
+        "answer": null,
+        "createdAt": "2026-12-03T10:05:00+08:00",
+        "answeredAt": null
+      },
+      {
+        "id": 303,
+        "actionItemId": 504,
+        "field": "DEADLINE",
+        "prompt": "「出答辩 PPT 初稿」的截止时间？",
+        "options": [],
+        "status": "OPEN",
+        "answer": null,
+        "createdAt": "2026-12-03T10:05:00+08:00",
+        "answeredAt": null
+      }
+    ]
+  },
+  "dashboard": {
+    "meetingCount": 12,
+    "pendingActionCount": 3,
+    "completionRate": 0.58,
+    "recentMeetings": [
+      {
+        "id": 101,
+        "title": "11月项目周会",
+        "meetingDate": "2026-11-20",
+        "status": "READY"
+      },
+      {
+        "id": 100,
+        "title": "需求评审会",
+        "meetingDate": "2026-11-18",
+        "status": "READY"
+      },
+      {
+        "id": 102,
+        "title": "冲刺启动会",
+        "meetingDate": "2026-12-03",
+        "status": "DRAFT"
+      }
+    ],
+    "todayTodos": [
+      {
+        "id": 501,
+        "meetingId": 101,
+        "task": "冻结 OpenAPI 契约并补齐示例",
+        "deadline": "2026-12-04",
+        "status": "PENDING"
+      },
+      {
+        "id": 502,
+        "meetingId": 101,
+        "task": "补齐数据库索引设计",
+        "deadline": "2026-12-03",
+        "status": "PENDING"
+      }
+    ],
+    "agentHealth": {
+      "lastRunAt": "2026-12-03T02:20:00+08:00",
+      "lastStatus": "SUCCESS",
+      "successRate7d": 0.94
+    }
+  }
+}

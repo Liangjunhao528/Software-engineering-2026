@@ -1,40 +1,76 @@
-﻿# frontend 最小骨架
+# 声动 · 议行前端
 
-这是给王劲松的起步骨架，不是最终前端。它只验证：
+Vue 3 + Vite + TypeScript + Pinia + Vue Router + Element Plus 实现的会议行动项工作台。当前版本已与 `backend/` 的真实 Spring Boot 服务完成联调，不再是独立骨架。
 
-- Vite + Vue 3 + TypeScript 能起；
-- `/login` 能打开；
-- axios 统一入口、token、401 处理有地方放。
+## 启动（真实后端）
 
-## 跑起来
+前置：Node.js 20+、pnpm、MySQL 已启动、后端已在 `8080` 运行。
 
 ```powershell
-cd frontend
-pnpm install
+pnpm install --node-linker=hoisted --frozen-lockfile
 pnpm dev
 ```
 
-打开 `http://localhost:5173`，默认账号已填 `demo / Demo@123`。
-后端没起时，登录会提示“服务未启动/网络异常”，这是正常的。
+打开 `http://localhost:5173`。默认 `VITE_USE_MOCK` 未设置，即真实后端模式；Vite 将 `/api` 代理到 `http://localhost:8080`。
 
-## 切 Mock
+> 必须使用 `--node-linker=hoisted`：pnpm 默认 junction 布局在 Windows 上会让 Vite 包内的空 `node_modules` 遮蔽 `rollup`/`esbuild`。若仍报错，删除 `node_modules` 后重装。
+
+演示账号：
+
+- 普通用户：`demo / Demo@123`
+- 管理员：`admin / Admin@123`
+
+## 本地 Mock（无后端演示）
 
 ```powershell
-npx @stoplight/prism-cli mock ..\api\openapi.yaml -p 4010
+pnpm dev:mock
 ```
 
-`.env.development`：
+Mock 模式会在页面显示“本地模拟数据”，数据保存在浏览器 localStorage；首次含会议 101、行动项 501—504、追问 301—303。Mock 只用于页面演示，不代表真实 Agent 结果。重置：删除 localStorage 的 `meetingaction.mock.v1`。
 
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `VITE_USE_MOCK` | `false` | `true` 时使用本地 Mock |
+| `VITE_API_TARGET` | `http://localhost:8080` | Vite 开发代理目标 |
+
+需要固定配置时复制 `.env.example` 为 `.env.development`。
+
+## 已实现
+
+- 登录、持久登录、退出、401 处理、管理员路由控制。
+- 工作台统计、最近会议、今日待办、Agent 健康。
+- 会议列表分页、状态筛选、标题本地过滤；新建会议与契约校验。
+- 整理进度轮询、刷新恢复、失败/完成/离开页面停止。
+- 四段纪要、空段、原文引用定位。
+- 行动项编辑、确认、批量确认、开始/完成/取消、`ACTION_003` 冲突提示。
+- 追问回答/跳过与行动项联动。
+- Markdown 文件下载。
+- 管理员统计、7 日趋势、模型占比、最近运行。
+- 桌面布局、手机卡片、抽屉导航。
+
+## 构建与测试
+
+```powershell
+pnpm build
+pnpm format:check
+# 另开终端运行 pnpm dev:mock 后：
+pnpm test:e2e
+pnpm test:edges
 ```
-VITE_API_TARGET=http://localhost:4010
-```
 
-## 下一步
+`pnpm build` 会先从 `../api/openapi.yaml` 生成 `src/api/schema.d.ts`，请勿手改生成文件。浏览器测试使用本机 Chrome；截图与 JSON 记录在 `docs/evidence/`。
 
-按 `../01-任务清单.md`：
+## 契约与联调
 
-1. F0：补 `layouts/AppLayout.vue`、`styles/`、页面路由。
-2. F1：`pnpm gen:api` 生成类型；补 `utils/error.ts`。
-3. F2—F10：逐页做，不要一次全开。
+- 唯一契约：`../api/openapi.yaml`，SHA256 `48EEA5F53E94A8BD1EBD6C5131BC05DC8EA345F1DA4F2B0D838C600327FAD475`。
+- 2026-12-06 03:10 已用真实后端完成浏览器验收：错误密码、demo 登录、工作台、会议列表、新建会议、异步整理、四段纪要、行动项、导出 Markdown、admin 登录与后台统计全部通过；无页面异常、无 5xx。
+- 证据：`docs/evidence/` 下的截图，以及 `docs/implementation-notes.md` 的联调记录。
 
-骨架里的 `LoginView` 是真实可改的登录壳；`HomeView` 只是占位，下一步换成工作台。
+## 已知边界
+
+- 失败任务重试按钮、后台用户列表未做前端页面；后端接口已提供。
+- 会议标题搜索为分页拉取后本地过滤，数据量大时应由契约增加服务端 `keyword`。
+- Element Plus 全量引入导致主包体积约 1.1 MB（gzip 378 KB），不影响构建与演示。
+- 前端不修改契约、不修改后端；字段变更必须先改 OpenAPI 并重新生成类型。

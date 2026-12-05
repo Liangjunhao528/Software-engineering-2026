@@ -13,7 +13,7 @@ cd alpha/ops
 docker compose up --build
 ```
 
-包含 MySQL 8.0 与后端；MySQL 数据持久化在 `meetingaction-mysql` volume。首次启动由 Flyway 自动建表并写入种子数据。
+包含 MySQL 8.0 与后端；MySQL 数据持久化在 `meetingaction-mysql` volume。首次启动由 Flyway 自动建表并写入种子数据。前端不在 Compose 内，按根目录 README 用 `pnpm dev` 启动；答辩演示以“本机 MySQL + 后端 + Vite”为准。
 
 > 本次交付环境未安装 Docker，Compose 文件作为部署参考，未在本机实际拉起；本地验证以“本机 MySQL + `mvn spring-boot:run`”为准。
 
