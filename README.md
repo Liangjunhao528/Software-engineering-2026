@@ -2,6 +2,9 @@
 
 这是 2026-12-06 的 Alpha 最终成品，包含可运行的前后端完整工程、OpenAPI 契约、数据库迁移、部署脚本和验收资料。
 
+- 仓库：<https://github.com/Liangjunhao528/Software-engineering-2026>
+- 版本：`v1.0.0-alpha.2`
+
 ![工作台](docs/evidence/real-backend/02-dashboard.png)
 
 ## 30 秒开始
@@ -27,7 +30,7 @@ pnpm dev
 ## 目录
 
 ```
-meetingaction-alpha/
+Software-engineering-2026/   # 仓库根目录（alpha 项目文件）
 ├── 启动说明.md          # 完整启动、账号、排错
 ├── README.md
 ├── api/                 # OpenAPI 3.0.3 契约、示例、CHANGELOG
