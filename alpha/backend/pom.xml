@@ -13,7 +13,7 @@
 
     <groupId>com.shengdong</groupId>
     <artifactId>meetingaction</artifactId>
-    <version>1.0.0-alpha.1</version>
+    <version>1.0.0-alpha.2</version>
     <name>meetingaction</name>
     <description>声动·议行 MeetingAction backend</description>
 

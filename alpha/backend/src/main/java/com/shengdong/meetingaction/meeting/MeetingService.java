@@ -163,9 +163,6 @@ public class MeetingService {
             entity.setUserId(linked == null ? null : linked.getId());
             memberMapper.insert(entity);
         }
-        if (count == 0) {
-            throw new ApiException(ErrorCode.MEETING_002);
-        }
     }
 
     private List<MeetingDtos.MemberRequest> deriveMembers(String rawText) {

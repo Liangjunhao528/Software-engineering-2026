@@ -60,7 +60,7 @@ pnpm test:e2e
 pnpm test:edges
 ```
 
-`pnpm build` 会先从 `../api/openapi.yaml` 生成 `src/api/schema.d.ts`，请勿手改生成文件。浏览器测试使用本机 Chrome；截图与 JSON 记录在 `docs/evidence/`。
+`src/api/schema.d.ts` 已随仓库提交，首次 clone 不需要额外生成即可 `pnpm dev`。`pnpm build` 会先从 `../api/openapi.yaml` 重新生成该文件；改契约后请运行 `pnpm gen:api` 并一起提交，不要手改生成文件。浏览器测试使用本机 Chrome；截图与 JSON 记录在 `docs/evidence/`。
 
 ## 契约与联调
 
