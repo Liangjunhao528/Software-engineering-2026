@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: 声动 · 议行 MeetingAction API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Alpha 冲刺契约（2026-12-03 冻结）。
 
@@ -353,6 +353,7 @@ paths:
                     stage: DONE
                     elapsedMs: 18320
                     ready: true
+                    clarifying: false
                     failed: false
                 processing:
                   summary: 处理中
@@ -363,6 +364,7 @@ paths:
                     stage: MINUTES
                     elapsedMs: 14000
                     ready: false
+                    clarifying: false
                     failed: false
                 failed:
                   summary: 失败
@@ -373,8 +375,20 @@ paths:
                     stage: ACTIONS
                     elapsedMs: 45120
                     ready: false
+                    clarifying: false
                     failed: true
                     errorCode: AGENT_001
+                clarifying:
+                  summary: 整理完成但有信息待补全
+                  value:
+                    meetingId: 101
+                    runId: 9001
+                    status: CLARIFYING
+                    stage: DONE
+                    elapsedMs: 19850
+                    ready: false
+                    clarifying: true
+                    failed: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -609,7 +623,7 @@ paths:
                         status: PENDING
                         sourceRef: P2
                         confirmable: false
-                        blockReasons: [负责人未绑定]
+                        blockReasons: [负责人未设置]
                         createdAt: '2026-12-03T10:05:00+08:00'
                         updatedAt: '2026-12-03T10:05:00+08:00'
                         confirmedAt: null
@@ -720,6 +734,13 @@ paths:
                 value:
                   action: UPDATE
                   ownerMemberId: 12
+                  deadline: '2026-12-05'
+                  task: 补齐数据库索引设计（含 action_item）
+              updateCustomOwner:
+                summary: 未选择参会人时直接填写自定义负责人
+                value:
+                  action: UPDATE
+                  ownerName: 陈晨
                   deadline: '2026-12-05'
                   task: 补齐数据库索引设计（含 action_item）
               confirm:
@@ -860,6 +881,15 @@ paths:
                         answer: null
                         createdAt: '2026-12-03T10:05:00+08:00'
                         answeredAt: null
+                      - id: 304
+                        actionItemId: null
+                        field: MISSING_ACTION
+                        prompt: 结论「本周完成前后端联调」没有对应行动项。请补充行动项，或确认确实没有行动项。
+                        options: []
+                        status: OPEN
+                        answer: null
+                        createdAt: '2026-12-03T10:05:00+08:00'
+                        answeredAt: null
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -871,7 +901,7 @@ paths:
     post:
       tags: [Questions]
       summary: 回答追问并回填
-      description: answer 与 optionValue 至少传一个；都传时以 optionValue 为准。已关闭返回 409 QUESTION_001。
+      description: answer 与 optionValue 至少传一个；都传时以 optionValue 为准。MISSING_ACTION 的 answer 填写行动项内容，填“无/没有/不需要/none/no/no_action”表示确认没有行动项。回答最后一条 OPEN 追问后后端自动校验并推进 READY；已关闭返回 409 QUESTION_001。
       operationId: answerQuestion
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -907,6 +937,8 @@ paths:
                       ownerMemberId: 12
                       deadline: null
                     answeredAt: '2026-12-03T21:40:00+08:00'
+                    meetingStatus: CLARIFYING
+                    remainingQuestions: 2
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -942,7 +974,7 @@ paths:
     post:
       tags: [Questions]
       summary: 跳过追问
-      description: 跳过不删除行动项，行动项保留 PENDING。
+      description: 跳过不删除行动项，行动项保留 PENDING。会议处于 CLARIFYING 时不允许跳过，返回 409 MEETING_006；必须回答或补充信息。
       operationId: skipQuestion
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -1459,7 +1491,7 @@ components:
 
     MeetingStatus:
       type: string
-      enum: [DRAFT, PROCESSING, READY, FAILED]
+      enum: [DRAFT, PROCESSING, CLARIFYING, READY, FAILED]
 
     MeetingMemberInput:
       type: object
@@ -1622,7 +1654,7 @@ components:
 
     ProgressResponse:
       type: object
-      required: [meetingId, runId, status, stage, elapsedMs, ready, failed]
+      required: [meetingId, runId, status, stage, elapsedMs, ready, clarifying, failed]
       properties:
         meetingId:
           type: integer
@@ -1639,6 +1671,9 @@ components:
           format: int64
         ready:
           type: boolean
+        clarifying:
+          type: boolean
+          description: 整理已完成但仍有 OPEN 追问，会议停在 CLARIFYING
         failed:
           type: boolean
         errorCode:
@@ -1840,6 +1875,12 @@ components:
           type: integer
           format: int64
           nullable: true
+          description: 会议成员 ID；与 ownerName 二选一，同时传时以 ownerMemberId 为准
+        ownerName:
+          type: string
+          maxLength: 40
+          nullable: true
+          description: 负责人姓名；可传会议成员姓名或不在成员列表中的自定义姓名；传空串或 null 表示清空
         deadline:
           type: string
           format: date
@@ -1889,7 +1930,7 @@ components:
 
     QuestionField:
       type: string
-      enum: [OWNER_MEMBER_ID, DEADLINE, TASK]
+      enum: [OWNER_MEMBER_ID, DEADLINE, TASK, MISSING_ACTION]
 
     QuestionStatus:
       type: string
@@ -1914,6 +1955,8 @@ components:
         actionItemId:
           type: integer
           format: int64
+          nullable: true
+          description: 会议级追问（如结论缺行动项）为 null
         field:
           $ref: '#/components/schemas/QuestionField'
         prompt:
@@ -1971,6 +2014,7 @@ components:
         actionItemId:
           type: integer
           format: int64
+          nullable: true
         ownerMemberId:
           type: integer
           format: int64
@@ -1982,7 +2026,7 @@ components:
 
     QuestionAnswerResponse:
       type: object
-      required: [id, status, appliedTo, answeredAt]
+      required: [id, status, appliedTo, answeredAt, meetingStatus, remainingQuestions]
       properties:
         id:
           type: integer
@@ -1994,6 +2038,12 @@ components:
         answeredAt:
           type: string
           format: date-time
+        meetingStatus:
+          $ref: '#/components/schemas/MeetingStatus'
+        remainingQuestions:
+          type: integer
+          format: int64
+          description: 该会议仍处于 OPEN 的追问数；为 0 且行动项完整时才 READY
 
     QuestionSkipResponse:
       type: object

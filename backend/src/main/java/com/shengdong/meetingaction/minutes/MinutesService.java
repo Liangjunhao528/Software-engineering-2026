@@ -41,7 +41,7 @@ public class MinutesService {
     @Transactional(readOnly = true)
     public MinutesDtos.MinutesResponse minutes(Long meetingId, CurrentUser user) {
         Meeting meeting = meetingService.requireOwned(meetingId, user);
-        if (!"READY".equals(meeting.getStatus())) {
+        if (!"READY".equals(meeting.getStatus()) && !"CLARIFYING".equals(meeting.getStatus())) {
             throw new ApiException(ErrorCode.MEETING_003);
         }
         List<MinutesSection> sections = sectionMapper.selectList(new LambdaQueryWrapper<MinutesSection>()
@@ -65,7 +65,7 @@ public class MinutesService {
     @Transactional(readOnly = true)
     public MinutesDtos.TranscriptResponse transcript(Long meetingId, CurrentUser user) {
         Meeting meeting = meetingService.requireOwned(meetingId, user);
-        if (!"READY".equals(meeting.getStatus())) {
+        if (!"READY".equals(meeting.getStatus()) && !"CLARIFYING".equals(meeting.getStatus())) {
             throw new ApiException(ErrorCode.MEETING_003);
         }
         List<TranscriptSegment> segments = transcriptMapper.selectList(
@@ -91,3 +91,4 @@ public class MinutesService {
         }
     }
 }
+

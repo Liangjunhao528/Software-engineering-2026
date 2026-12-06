@@ -61,7 +61,8 @@ public class AgentService {
 
     public AgentDtos.ProcessResponse start(Long meetingId, CurrentUser user) {
         Meeting meeting = meetingService.requireOwned(meetingId, user);
-        if ("PROCESSING".equals(meeting.getStatus()) || "READY".equals(meeting.getStatus())) {
+        if ("PROCESSING".equals(meeting.getStatus()) || "READY".equals(meeting.getStatus())
+                || "CLARIFYING".equals(meeting.getStatus())) {
             throw new ApiException(ErrorCode.MEETING_005);
         }
         AgentRun run = transactionTemplate.execute(status -> {
@@ -98,8 +99,8 @@ public class AgentService {
         String stage = run == null ? "QUEUED" : run.getStage();
         long elapsed = orchestrator.elapsedMillis(run);
         return new AgentDtos.ProgressResponse(meetingId, run == null ? null : run.getId(), status, stage,
-                elapsed, "READY".equals(meeting.getStatus()), "FAILED".equals(meeting.getStatus()),
-                run == null ? null : run.getErrorCode());
+                elapsed, "READY".equals(meeting.getStatus()), "CLARIFYING".equals(meeting.getStatus()),
+                "FAILED".equals(meeting.getStatus()), run == null ? null : run.getErrorCode());
     }
 
     private void clearAnalysis(Long meetingId) {

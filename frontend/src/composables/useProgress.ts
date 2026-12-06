@@ -26,9 +26,9 @@ export function useProgress(onReady: () => Promise<void>) {
         if (current !== generation) return;
         progress.value = value;
         failures = 0;
-        if (value.ready || value.failed) {
+        if (value.ready || value.clarifying || value.failed) {
           stop();
-          if (value.ready) await onReady();
+          if (value.ready || value.clarifying) await onReady();
           else
             error.value = errorText({ code: value.errorCode || "AGENT_001" });
           return;

@@ -35,8 +35,11 @@ public final class ActionDtos {
         @Size(min = 1, max = 500)
         private String task;
         private Long ownerMemberId;
+        @Size(max = 40)
+        private String ownerName;
         private LocalDate deadline;
         private boolean ownerMemberIdPresent;
+        private boolean ownerNamePresent;
         private boolean deadlinePresent;
 
         public String getAction() {
@@ -65,6 +68,16 @@ public final class ActionDtos {
             this.ownerMemberIdPresent = true;
         }
 
+        public String getOwnerName() {
+            return ownerName;
+        }
+
+        @JsonSetter("ownerName")
+        public void setOwnerName(String ownerName) {
+            this.ownerName = ownerName;
+            this.ownerNamePresent = true;
+        }
+
         public LocalDate getDeadline() {
             return deadline;
         }
@@ -78,6 +91,11 @@ public final class ActionDtos {
         @Schema(hidden = true)
         public boolean isOwnerMemberIdPresent() {
             return ownerMemberIdPresent;
+        }
+
+        @Schema(hidden = true)
+        public boolean isOwnerNamePresent() {
+            return ownerNamePresent;
         }
 
         @Schema(hidden = true)

@@ -8,6 +8,7 @@ public final class AgentDtos {
     }
 
     public record ProgressResponse(Long meetingId, Long runId, String status, String stage,
-                                   long elapsedMs, boolean ready, boolean failed, String errorCode) {
+                                   long elapsedMs, boolean ready, boolean clarifying, boolean failed,
+                                   String errorCode) {
     }
 }

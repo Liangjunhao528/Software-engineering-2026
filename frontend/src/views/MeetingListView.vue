@@ -63,6 +63,7 @@ onMounted(load);
           v-for="(label, value) in {
             DRAFT: '待整理',
             PROCESSING: '整理中',
+            CLARIFYING: '待补全',
             READY: '已就绪',
             FAILED: '失败',
           }"

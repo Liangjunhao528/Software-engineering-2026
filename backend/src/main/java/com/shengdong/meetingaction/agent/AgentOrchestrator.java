@@ -159,7 +159,8 @@ public class AgentOrchestrator {
             for (NormalizedAgentResult.Question question : result.questions()) {
                 ClarifyQuestion entity = new ClarifyQuestion();
                 entity.setMeetingId(meetingId);
-                entity.setActionItemId(actionIds.get(question.actionIndex()));
+                entity.setActionItemId(question.actionIndex() >= 0
+                        ? actionIds.get(question.actionIndex()) : null);
                 entity.setField(question.field());
                 entity.setPrompt(question.prompt());
                 entity.setOptionsJson(writeJson(question.options()));
@@ -170,7 +171,8 @@ public class AgentOrchestrator {
 
             Meeting update = new Meeting();
             update.setId(meetingId);
-            update.setStatus("READY");
+            // 有追问时停在 CLARIFYING：纪要和行动项已落库，但用户补全前不算完成。
+            update.setStatus(result.questions().isEmpty() ? "READY" : "CLARIFYING");
             update.setUpdatedAt(LocalDateTime.now());
             meetingMapper.updateById(update);
 

@@ -101,7 +101,7 @@ public class ActionService {
         if (!"PENDING".equals(action.getStatus())) {
             throw new ApiException(ErrorCode.ACTION_003);
         }
-        if (action.getOwnerMemberId() == null || action.getDeadline() == null) {
+        if (isBlank(action.getOwnerName()) || action.getDeadline() == null) {
             throw new ApiException(ErrorCode.ACTION_001);
         }
         LocalDateTime now = LocalDateTime.now();
@@ -135,21 +135,12 @@ public class ActionService {
             }
             action.setTask(task);
         }
-        if (request.isOwnerMemberIdPresent()) {
-            Long ownerId = request.getOwnerMemberId();
-            if (ownerId == null) {
-                action.setOwnerMemberId(null);
-                action.setOwnerName(null);
-                action.setOwnerUserId(null);
-            } else {
-                MeetingMember member = memberMapper.selectById(ownerId);
-                if (member == null || !action.getMeetingId().equals(member.getMeetingId())) {
-                    throw new ApiException(ErrorCode.ACTION_005, "负责人不属于该会议");
-                }
-                action.setOwnerMemberId(member.getId());
-                action.setOwnerName(member.getName());
-                action.setOwnerUserId(member.getUserId());
-            }
+        if (request.isOwnerMemberIdPresent() && request.getOwnerMemberId() != null) {
+            applyOwnerMember(action, request.getOwnerMemberId());
+        } else if (request.isOwnerNamePresent()) {
+            applyOwnerName(action, request.getOwnerName());
+        } else if (request.isOwnerMemberIdPresent()) {
+            clearOwner(action);
         }
         if (request.isDeadlinePresent()) {
             LocalDate deadline = request.getDeadline();
@@ -157,6 +148,50 @@ public class ActionService {
         }
         action.setUpdatedAt(LocalDateTime.now());
         actionMapper.updateById(action);
+    }
+
+    private void applyOwnerMember(ActionItem action, Long ownerId) {
+        MeetingMember member = memberMapper.selectById(ownerId);
+        if (member == null || !action.getMeetingId().equals(member.getMeetingId())) {
+            throw new ApiException(ErrorCode.ACTION_005, "负责人不属于该会议");
+        }
+        action.setOwnerMemberId(member.getId());
+        action.setOwnerName(member.getName());
+        action.setOwnerUserId(member.getUserId());
+    }
+
+    private void applyOwnerName(ActionItem action, String rawName) {
+        String name = rawName == null ? null : rawName.trim();
+        if (name == null || name.isEmpty()) {
+            clearOwner(action);
+            return;
+        }
+        if (name.length() > 40) {
+            throw new ApiException(ErrorCode.COMMON_400, "负责人姓名不能超过 40 字");
+        }
+        MeetingMember member = memberMapper.selectOne(new LambdaQueryWrapper<MeetingMember>()
+                .eq(MeetingMember::getMeetingId, action.getMeetingId())
+                .and(w -> w.eq(MeetingMember::getName, name).or().eq(MeetingMember::getAlias, name))
+                .last("LIMIT 1"));
+        if (member != null) {
+            action.setOwnerMemberId(member.getId());
+            action.setOwnerName(member.getName());
+            action.setOwnerUserId(member.getUserId());
+        } else {
+            action.setOwnerMemberId(null);
+            action.setOwnerName(name);
+            action.setOwnerUserId(null);
+        }
+    }
+
+    private void clearOwner(ActionItem action) {
+        action.setOwnerMemberId(null);
+        action.setOwnerName(null);
+        action.setOwnerUserId(null);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private void transition(ActionItem action, String target, List<String> allowedFrom) {
@@ -180,8 +215,8 @@ public class ActionService {
     private ActionDtos.ActionView view(ActionItem action) {
         List<String> reasons = new ArrayList<>();
         if ("PENDING".equals(action.getStatus())) {
-            if (action.getOwnerMemberId() == null) {
-                reasons.add("负责人未绑定");
+            if (isBlank(action.getOwnerName())) {
+                reasons.add("负责人未设置");
             }
             if (action.getDeadline() == null) {
                 reasons.add("截止时间未设置");

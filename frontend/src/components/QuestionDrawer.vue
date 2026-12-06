@@ -9,10 +9,14 @@ const props = defineProps<{
   open: boolean;
   items: Question[];
   meetingDate: string;
+  mandatory?: boolean;
 }>();
 const emit = defineEmits<{ close: []; refresh: [] }>();
 const answers = reactive<Record<number, string>>({}),
   busy = ref<number | null>(null);
+function requestClose(done: () => void) {
+  if (!props.mandatory) done();
+}
 async function answer(q: Question) {
   if (busy.value !== null) return;
   const value = answers[q.id]?.trim();
@@ -70,15 +74,25 @@ async function skip(q: Question) {
 <template>
   <el-drawer
     :model-value="open"
-    title="待补全的信息"
+    :title="mandatory ? '请先补全会议信息' : '待补全的信息'"
     size="430px"
+    :close-on-click-modal="!mandatory"
+    :close-on-press-escape="!mandatory"
+    :show-close="!mandatory"
+    :before-close="requestClose"
     @close="emit('close')"
     ><p class="muted" style="font-size: 13px; line-height: 1.8">
-      明确负责人、截止日期和任务内容，让行动项具备执行条件。
+      {{
+        mandatory
+          ? "还有关键信息没有确定。请逐条回答，全部补全后会议才能进入“已就绪”。"
+          : "明确负责人、截止日期和任务内容，让行动项具备执行条件。"
+      }}
     </p>
     <article v-for="q in items" :key="q.id" class="question-card">
       <div class="panel-title">
-        <small>行动项 #{{ q.actionItemId }}</small
+        <small>{{
+          q.actionItemId ? `行动项 #${q.actionItemId}` : "会议级追问"
+        }}</small
         ><StatusTag :status="q.status" />
       </div>
       <h3>{{ q.prompt }}</h3>
@@ -86,7 +100,14 @@ async function skip(q: Question) {
         ><el-select
           v-if="q.options.length"
           v-model="answers[q.id]"
-          placeholder="请选择回答"
+          :filterable="q.field === 'OWNER_MEMBER_ID'"
+          :allow-create="q.field === 'OWNER_MEMBER_ID'"
+          default-first-option
+          :placeholder="
+            q.field === 'OWNER_MEMBER_ID'
+              ? '选择参会成员，或直接输入姓名'
+              : '请选择回答'
+          "
           :aria-label="q.prompt"
           ><el-option
             v-for="option in q.options"
@@ -104,9 +125,15 @@ async function skip(q: Question) {
           v-else
           v-model="answers[q.id]"
           type="textarea"
-          maxlength="500"
+          :maxlength="q.field === 'OWNER_MEMBER_ID' ? 40 : 500"
           :aria-label="q.prompt"
-          placeholder="填写回答"
+          :placeholder="
+            q.field === 'OWNER_MEMBER_ID'
+              ? '输入负责人姓名'
+              : q.field === 'MISSING_ACTION'
+                ? '填写补充的行动项；如确认没有后续动作，输入“无”'
+                : '填写回答'
+          "
         />
         <div class="question-actions">
           <el-button
@@ -115,7 +142,10 @@ async function skip(q: Question) {
             :disabled="busy !== null && busy !== q.id"
             @click="answer(q)"
             >提交回答</el-button
-          ><el-button :disabled="busy !== null" @click="skip(q)"
+          ><el-button
+            v-if="!mandatory"
+            :disabled="busy !== null"
+            @click="skip(q)"
             >跳过</el-button
           >
         </div></template

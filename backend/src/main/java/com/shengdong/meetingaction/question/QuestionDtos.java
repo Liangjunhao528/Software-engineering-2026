@@ -21,7 +21,8 @@ public final class QuestionDtos {
     public record AppliedTo(Long actionItemId, Long ownerMemberId, LocalDate deadline) {
     }
 
-    public record AnswerResponse(Long id, String status, AppliedTo appliedTo, LocalDateTime answeredAt) {
+    public record AnswerResponse(Long id, String status, AppliedTo appliedTo, LocalDateTime answeredAt,
+                                 String meetingStatus, long remainingQuestions) {
     }
 
     public record SkipResponse(Long id, String status, LocalDateTime skippedAt) {

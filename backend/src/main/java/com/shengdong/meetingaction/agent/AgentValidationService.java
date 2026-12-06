@@ -18,7 +18,8 @@ public class AgentValidationService {
     private static final List<String> SECTION_ORDER = List.of("TOPIC", "CONCLUSION", "DISPUTE", "PENDING");
     private static final Map<String, String> SECTION_TITLES = Map.of(
             "TOPIC", "议题", "CONCLUSION", "结论", "DISPUTE", "分歧", "PENDING", "待办");
-    private static final Set<String> FIELDS = Set.of("OWNER_MEMBER_ID", "DEADLINE", "TASK");
+    private static final Set<String> FIELDS =
+            Set.of("OWNER_MEMBER_ID", "DEADLINE", "TASK", "MISSING_ACTION");
 
     public NormalizedAgentResult normalize(AgentResult result, List<MeetingMember> members,
                                            List<TranscriptSegment> transcript) {
@@ -89,11 +90,15 @@ public class AgentValidationService {
             if (task.length() > 500) {
                 throw new AgentValidationException("行动项任务超过 500 字");
             }
-            MeetingMember owner = findMember(members, raw.ownerName());
+            String rawOwnerName = raw.ownerName() == null ? null : raw.ownerName().trim();
+            if (rawOwnerName != null && rawOwnerName.isEmpty()) {
+                rawOwnerName = null;
+            }
+            MeetingMember owner = findMember(members, rawOwnerName);
             String sourceRef = validRefs.contains(raw.sourceRef()) ? raw.sourceRef() : null;
             actions.add(new NormalizedAgentResult.Action(task,
                     owner == null ? null : owner.getId(),
-                    owner == null ? null : owner.getName(),
+                    owner == null ? rawOwnerName : owner.getName(),
                     owner == null ? null : owner.getUserId(),
                     raw.deadline(), sourceRef));
         }
@@ -101,21 +106,41 @@ public class AgentValidationService {
         List<NormalizedAgentResult.Question> questions = new ArrayList<>();
         Set<String> asked = new HashSet<>();
         for (AgentResult.AgentQuestion raw : safe(result.questions())) {
-            if (raw == null || raw.actionIndex() == null || raw.actionIndex() < 0
-                    || raw.actionIndex() >= actions.size()) {
+            if (raw == null || !FIELDS.contains(raw.field())) {
                 continue;
             }
-            if (!FIELDS.contains(raw.field())) {
+            boolean meetingLevel = "MISSING_ACTION".equals(raw.field());
+            int actionIndex = raw.actionIndex() == null ? -1 : raw.actionIndex();
+            if (!meetingLevel && (actionIndex < 0 || actionIndex >= actions.size())) {
                 continue;
             }
-            NormalizedAgentResult.Action action = actions.get(raw.actionIndex());
-            if ("OWNER_MEMBER_ID".equals(raw.field()) && action.ownerMemberId() != null) {
+            if (meetingLevel && (raw.prompt() == null || raw.prompt().isBlank())) {
                 continue;
             }
-            if ("DEADLINE".equals(raw.field()) && action.deadline() != null) {
+            NormalizedAgentResult.Action action = meetingLevel ? null : actions.get(actionIndex);
+            String questionKey = meetingLevel
+                    ? "MISSING_ACTION:" + raw.prompt().trim()
+                    : actionIndex + ":" + raw.field();
+            if (asked.contains(questionKey)) {
                 continue;
             }
-            if ("TASK".equals(raw.field()) && action.task() != null && !action.task().isBlank()) {
+            if (action != null && "OWNER_MEMBER_ID".equals(raw.field())
+                    && action.ownerName() != null && !action.ownerName().isBlank()) {
+                continue;
+            }
+            if (action != null && "DEADLINE".equals(raw.field()) && action.deadline() != null) {
+                continue;
+            }
+            if (action != null && "TASK".equals(raw.field())
+                    && action.task() != null && !action.task().isBlank()) {
+                continue;
+            }
+            if (meetingLevel) {
+                if (questions.size() < 100) {
+                    questions.add(new NormalizedAgentResult.Question(-1, raw.field(),
+                            raw.prompt().trim(), List.of()));
+                    asked.add(questionKey);
+                }
                 continue;
             }
             List<AgentResult.AgentOption> options = new ArrayList<>();
@@ -147,25 +172,52 @@ public class AgentValidationService {
                     options.add(new AgentResult.AgentOption(option.value(), option.label()));
                 }
             }
-            if (!options.isEmpty() && questions.size() < 10) {
+            boolean answerNeedsFreeText = "OWNER_MEMBER_ID".equals(raw.field())
+                    || "DEADLINE".equals(raw.field());
+            if ((!options.isEmpty() || answerNeedsFreeText) && questions.size() < 100) {
                 String prompt = raw.prompt() == null || raw.prompt().isBlank()
                         ? defaultPrompt(raw.field(), action.task()) : raw.prompt();
-                questions.add(new NormalizedAgentResult.Question(raw.actionIndex(), raw.field(), prompt, options));
-                asked.add(raw.actionIndex() + ":" + raw.field());
+                questions.add(new NormalizedAgentResult.Question(actionIndex, raw.field(), prompt, options));
+                asked.add(questionKey);
             }
         }
         for (int i = 0; i < actions.size(); i++) {
             NormalizedAgentResult.Action action = actions.get(i);
-            if (action.ownerMemberId() != null || members.isEmpty()
-                    || asked.contains(i + ":OWNER_MEMBER_ID") || questions.size() >= 10) {
-                continue;
+            if ((action.ownerName() == null || action.ownerName().isBlank())
+                    && !asked.contains(i + ":OWNER_MEMBER_ID") && questions.size() < 100) {
+                List<AgentResult.AgentOption> options = new ArrayList<>();
+                for (MeetingMember member : members) {
+                    options.add(new AgentResult.AgentOption(String.valueOf(member.getId()), member.getName()));
+                }
+                questions.add(new NormalizedAgentResult.Question(i, "OWNER_MEMBER_ID",
+                        defaultPrompt("OWNER_MEMBER_ID", action.task()), options));
+                asked.add(i + ":OWNER_MEMBER_ID");
             }
-            List<AgentResult.AgentOption> options = new ArrayList<>();
-            for (MeetingMember member : members) {
-                options.add(new AgentResult.AgentOption(String.valueOf(member.getId()), member.getName()));
+            if (action.deadline() == null
+                    && !asked.contains(i + ":DEADLINE") && questions.size() < 100) {
+                questions.add(new NormalizedAgentResult.Question(i, "DEADLINE",
+                        defaultPrompt("DEADLINE", action.task()), List.of()));
+                asked.add(i + ":DEADLINE");
             }
-            questions.add(new NormalizedAgentResult.Question(i, "OWNER_MEMBER_ID",
-                    defaultPrompt("OWNER_MEMBER_ID", action.task()), options));
+        }
+        boolean hasMissingActionQuestion = questions.stream()
+                .anyMatch(q -> "MISSING_ACTION".equals(q.field()));
+        if (!hasMissingActionQuestion) {
+            for (NormalizedAgentResult.Section section : sections) {
+                if (!"CONCLUSION".equals(section.type())) {
+                    continue;
+                }
+                for (NormalizedAgentResult.Item item : section.items()) {
+                    boolean covered = actions.stream().anyMatch(action -> action.sourceRef() != null
+                            && item.refs().contains(action.sourceRef()));
+                    if (!covered && questions.size() < 100) {
+                        String prompt = "结论「" + item.content()
+                                + "」没有对应行动项。请补充行动项，或确认确实没有行动项。";
+                        questions.add(new NormalizedAgentResult.Question(-1, "MISSING_ACTION",
+                                prompt, List.of()));
+                    }
+                }
+            }
         }
         return new NormalizedAgentResult(sections, actions, questions);
     }
@@ -183,6 +235,7 @@ public class AgentValidationService {
         return switch (field) {
             case "OWNER_MEMBER_ID" -> "「" + task + "」由谁负责？";
             case "DEADLINE" -> "「" + task + "」的截止时间？";
+            case "MISSING_ACTION" -> "这条结论没有对应行动项，是否确实不需要后续动作？";
             default -> "请补充「" + task + "」的信息";
         };
     }

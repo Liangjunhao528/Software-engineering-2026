@@ -9,7 +9,7 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 const busy = ref(false);
 const form = reactive({
   task: "",
-  ownerMemberId: null as number | null,
+  ownerName: "",
   deadline: null as string | null,
 });
 watch(
@@ -17,7 +17,7 @@ watch(
   (item) => {
     if (item) {
       form.task = item.task;
-      form.ownerMemberId = item.ownerMemberId ?? null;
+      form.ownerName = item.ownerName ?? "";
       form.deadline = item.deadline ?? null;
     }
   },
@@ -29,6 +29,10 @@ async function save() {
     ElMessage.warning("任务内容为 1—500 字");
     return;
   }
+  if (form.ownerName.trim().length > 40) {
+    ElMessage.warning("负责人姓名不能超过 40 字");
+    return;
+  }
   if (form.deadline && form.deadline < props.meeting.meetingDate) {
     ElMessage.warning("截止日期不能早于会议日期");
     return;
@@ -38,7 +42,7 @@ async function save() {
     await api.patchAction(props.item.id, {
       action: "UPDATE",
       task: form.task.trim(),
-      ownerMemberId: form.ownerMemberId || null,
+      ownerName: form.ownerName.trim() || null,
       deadline: form.deadline || null,
     });
     ElMessage.success("行动项已更新");
@@ -68,15 +72,19 @@ async function save() {
           show-word-limit /></el-form-item
       ><el-form-item label="负责人"
         ><el-select
-          v-model="form.ownerMemberId"
+          v-model="form.ownerName"
           clearable
-          placeholder="选择参会成员"
+          filterable
+          allow-create
+          default-first-option
+          placeholder="选择参会成员，或直接输入姓名"
           class="full-width"
           ><el-option
             v-for="member in meeting.members"
             :key="member.id"
-            :value="member.id"
-            :label="member.name" /></el-select></el-form-item
+            :value="member.name"
+            :label="member.name" /></el-select
+        ><small class="muted">未选择参会人时也可以直接输入负责人姓名</small></el-form-item
       ><el-form-item label="截止日期"
         ><el-date-picker
           v-model="form.deadline"

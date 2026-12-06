@@ -387,6 +387,7 @@ function dispatch(config: AxiosRequestConfig): unknown {
         stage: b.meeting.status === "READY" ? "DONE" : stage,
         elapsedMs: elapsed,
         ready: b.meeting.status === "READY",
+        clarifying: b.meeting.status === "CLARIFYING",
         failed: b.meeting.status === "FAILED",
       } satisfies Schema["ProgressResponse"];
     }

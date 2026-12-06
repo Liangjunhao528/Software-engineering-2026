@@ -78,8 +78,12 @@ public class AgentPayloadParser {
                     options.add(new AgentResult.AgentOption(value, value));
                 }
             }
-            if (!options.isEmpty()) {
-                questions.add(new AgentResult.AgentQuestion(questionNode.path("actionIndex").asInt(),
+            boolean meetingLevel = "MISSING_ACTION".equals(field);
+            boolean answerNeedsFreeText = "OWNER_MEMBER_ID".equals(field)
+                    || "DEADLINE".equals(field) || meetingLevel;
+            if (!options.isEmpty() || answerNeedsFreeText) {
+                int actionIndex = meetingLevel ? -1 : questionNode.path("actionIndex").asInt();
+                questions.add(new AgentResult.AgentQuestion(actionIndex,
                         field, questionNode.path("prompt").asText(), options));
             }
         }

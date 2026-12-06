@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$BaseUrl = "http://localhost:8080",
     [string]$Username = "demo",
@@ -131,18 +131,33 @@ $process = Invoke-Api -Method POST -Path "/api/meetings/$meetingId/process" -Tok
 Assert-Equal $process.status "PROCESSING" "process status"
 Write-Host "[7/14] process accepted"
 
-# 8. poll progress
-$deadline = (Get-Date).AddSeconds(30)
+# 8. poll progress; if AI finds gaps, answer every mandatory question until READY
+$deadline = (Get-Date).AddSeconds(60)
 $progress = $null
 do {
     $progress = Invoke-Api -Method GET -Path "/api/meetings/$meetingId/progress" -Token $token
     if ($progress.status -eq "READY") { break }
     if ($progress.status -eq "FAILED") { throw "Agent failed: $($progress.errorCode)" }
+    if ($progress.status -eq "CLARIFYING") {
+        $open = @(Invoke-Api -Method GET -Path "/api/meetings/$meetingId/questions" -Token $token |
+            ForEach-Object { $_.items } | Where-Object { $_.status -eq "OPEN" })
+        Assert-True ($open.Count -gt 0) "CLARIFYING but no OPEN question"
+        foreach ($question in $open) {
+            $value = switch ($question.field) {
+                "OWNER" { "冒烟负责人" }
+                "DEADLINE" { (Get-Date).AddDays(3).ToString("yyyy-MM-dd") }
+                "MISSING_ACTION" { "没有" }
+                default { "冒烟补充信息" }
+            }
+            Invoke-Api -Method POST -Path "/api/questions/$($question.id)/answer" `
+                -Body @{ answer = $value } -Token $token | Out-Null
+        }
+    }
     Start-Sleep -Milliseconds 500
 } while ((Get-Date) -lt $deadline)
 Assert-Equal $progress.status "READY" "meeting READY"
 Assert-True ($progress.stage -eq "DONE") "agent stage DONE"
-Write-Host "[8/14] progress READY"
+Write-Host "[8/14] progress READY (clarification gate passed)"
 
 # 9. minutes four sections
 $minutes = Invoke-Api -Method GET -Path "/api/meetings/$meetingId/minutes" -Token $token

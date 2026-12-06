@@ -12,6 +12,7 @@ public enum ErrorCode {
     MEETING_003(HttpStatus.CONFLICT, "会议尚未整理完成"),
     MEETING_004(HttpStatus.NOT_FOUND, "会议不存在"),
     MEETING_005(HttpStatus.CONFLICT, "会议正在处理或已整理完成"),
+    MEETING_006(HttpStatus.CONFLICT, "会议信息尚未补全，请先回答追问"),
     ACTION_001(HttpStatus.CONFLICT, "行动项缺少负责人，无法确认"),
     ACTION_002(HttpStatus.BAD_REQUEST, "截止时间不合法"),
     ACTION_003(HttpStatus.CONFLICT, "行动项状态已变化，请刷新后重试"),

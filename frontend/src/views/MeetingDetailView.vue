@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { api } from "../api/endpoints";
 import type { Meeting, Schema } from "../api/types";
@@ -47,7 +47,13 @@ const {
   if (id) await load(id);
 });
 async function results() {
-  if (!meeting.value || meeting.value.status !== "READY") return;
+  if (
+    !meeting.value ||
+    !["READY", "CLARIFYING"].includes(meeting.value.status)
+  ) {
+    drawer.value = false;
+    return;
+  }
   const id = meeting.value.id;
   const current = generation;
   resultsLoading.value = true;
@@ -64,6 +70,8 @@ async function results() {
     transcript.value = tr;
     actions.value = ac;
     questions.value = qu;
+    const hasOpen = qu.items.some((item) => item.status === "OPEN");
+    drawer.value = meeting.value.status === "CLARIFYING" && hasOpen;
   } catch (e) {
     if (current === generation) resultError.value = errorText(e);
   } finally {
@@ -71,8 +79,8 @@ async function results() {
   }
 }
 async function load(id = Number(route.params.id)) {
-  const current = ++generation;
   stop();
+  const current = ++generation;
   loading.value = true;
   error.value = "";
   try {
@@ -81,8 +89,9 @@ async function load(id = Number(route.params.id)) {
     const value = await api.meeting(id);
     if (current !== generation) return;
     meeting.value = value;
-    if (value.status === "READY") await results();
+    if (["READY", "CLARIFYING"].includes(value.status)) await results();
     else if (value.status === "PROCESSING") void start(id);
+    else drawer.value = false;
   } catch (e) {
     if (current === generation) error.value = errorText(e);
   } finally {
@@ -108,8 +117,19 @@ function changeTab(value: string | number) {
   router.replace({ query: { ...route.query, tab: String(value) } });
 }
 watch(progress, (value) => {
-  if (value?.failed && meeting.value?.id === value.meetingId)
-    meeting.value.status = "FAILED";
+  if (!value || meeting.value?.id !== value.meetingId) return;
+  if (value.failed) meeting.value.status = "FAILED";
+  else if (value.status === "CLARIFYING") meeting.value.status = "CLARIFYING";
+});
+function closeDrawer() {
+  if (meeting.value?.status !== "CLARIFYING") drawer.value = false;
+}
+onBeforeRouteLeave(() => {
+  if (meeting.value?.status === "CLARIFYING") {
+    ElMessage.warning("请先补全会议信息，再离开当前页面");
+    return false;
+  }
+  return true;
 });
 watch(
   () => route.query.tab,
@@ -200,6 +220,11 @@ onUnmounted(() => {
             >重试进度查询</el-button
           ></template
         ><el-alert
+          v-else-if="meeting.status === 'CLARIFYING'"
+          title="还有关键信息没有确定，请先完成追问补全。"
+          type="warning"
+          :closable="false"
+        /><el-alert
           v-else-if="meeting.status === 'FAILED'"
           title="整理失败，请联系后端负责人排查后重试。"
           type="error"
@@ -212,10 +237,12 @@ onUnmounted(() => {
           ><el-tab-pane label="会议原文" name="overview" /><el-tab-pane
             label="四段纪要"
             name="minutes"
-            :disabled="meeting.status !== 'READY'" /><el-tab-pane
+            :disabled="
+              !['READY', 'CLARIFYING'].includes(meeting.status)
+            " /><el-tab-pane
             label="行动项与追问"
             name="actions"
-            :disabled="meeting.status !== 'READY'"
+            :disabled="!['READY', 'CLARIFYING'].includes(meeting.status)"
         /></el-tabs>
         <div v-if="tab === 'overview'">
           <h3>讨论原文</h3>
@@ -230,7 +257,8 @@ onUnmounted(() => {
             {{ meeting.rawText }}
           </p>
         </div>
-        <template v-else-if="meeting.status === 'READY'"
+        <template
+          v-else-if="['READY', 'CLARIFYING'].includes(meeting.status)"
           ><LoadError
             v-if="resultError"
             :message="resultError"
@@ -253,8 +281,9 @@ onUnmounted(() => {
         :open="drawer"
         :items="questions?.items || []"
         :meeting-date="meeting.meetingDate"
-        @close="drawer = false"
-        @refresh="results"
+        :mandatory="meeting.status === 'CLARIFYING'"
+        @close="closeDrawer"
+        @refresh="load()"
     /></template>
   </div>
 </template>

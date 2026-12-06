@@ -7,6 +7,48 @@
 3. 只加可选字段/新接口，升 patch；
 4. 每次合并到 `main` 前，CI 跑 `openapi-diff`（或人工对照本文件）。
 
+## 0.2.0 — 2026-12-06
+
+新增“整理后补全闸门”：有未确定信息时会议停在 `CLARIFYING`，用户必须回答追问，全部补全后才进入 `READY`。
+
+### 新增
+
+- `MeetingStatus.CLARIFYING`：整理完成但仍有 OPEN 追问，或活跃行动项缺负责人/截止时间。
+- `ProgressResponse.clarifying`：前端据此停止轮询并打开强制补全弹窗。
+- `QuestionField.MISSING_ACTION`：结论没有对应行动项时生成的会议级追问；`Question.actionItemId` 为 `null`。
+- `QuestionAnswerResponse.meetingStatus`、`remainingQuestions`：回答后直接告知会议是否已就绪、还剩多少追问。
+- `Question.actionItemId`、`AppliedTo.actionItemId` 允许 `null`，支持会议级追问。
+
+### 行为变化
+
+- `POST /api/meetings/{id}/process` 完成后，若无任何追问，会议仍直接 `READY`；若有追问，进入 `CLARIFYING`。
+- `CLARIFYING` 状态下，回答最后一条追问后由后端自动校验并推进 `READY`，不需要额外的“完成”接口。
+- `CLARIFYING` 状态下 `POST /api/questions/{id}/skip` 返回 `409 MEETING_006`，强制回答，避免跳过造成纪要缺口。
+- 回答 `MISSING_ACTION` 时，`answer` 填行动项内容；填“无/没有/不需要/none/no/no_action”表示确认没有行动项。若补充了行动项，后端会自动再生成负责人/截止时间追问。
+- `GET /api/meetings/{id}/progress` 的 `ready` 与 `clarifying` 互斥；兼容旧前端：只读 `ready` 的客户端会把 `CLARIFYING` 当作未完成。
+
+### 兼容性
+
+- 新增字段均为响应字段或可选请求字段，旧请求不需要改。
+- 前端必须处理 `CLARIFYING`，否则会停在“整理中”或无法关闭弹窗。
+- 数据库迁移 `V3__clarification_gate.sql` 允许 `clarify_question.action_item_id` 为空。
+
+## 0.1.1 — 2026-12-06
+
+修复“负责人未设置时没有追问”和“未选参会人无法添加负责人”。只加可选字段，向后兼容。
+
+### 新增
+
+- `ActionPatchRequest.ownerName`：可直接填写会议成员姓名或自定义姓名；传空串/null 表示清空；与 `ownerMemberId` 同时传时以 `ownerMemberId` 为准。
+- `ActionItem` 的 `confirmable` 判定改为“负责人姓名与截止时间均非空”，自定义负责人也可确认。
+- 追问契约行为补充：行动项缺负责人时，即使会议未选成员也生成 `OWNER_MEMBER_ID` 追问，`options` 可为空，前端用自由输入；缺截止时间时生成 `DEADLINE` 追问。
+- `QuestionAnswerRequest.answer` 可填写自定义负责人姓名；匹配成员时绑定成员，否则保留姓名。
+
+### 兼容性
+
+- 现有 `ownerMemberId` 调用不变；新增字段均为可选。
+- 前端需重新生成 `schema.d.ts`，并让行动项编辑支持自由输入负责人。
+
 ## 0.1.0 — 2026-12-03
 
 alpha 冲刺契约冻结版。对应冲刺计划 T0（12/3 10:30）。

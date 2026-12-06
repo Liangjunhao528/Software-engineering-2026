@@ -39,19 +39,23 @@ public class RuleAgentClient implements AgentClient {
             ownerOptions.add(new AgentResult.AgentOption(name, name));
         }
         List<AgentResult.AgentQuestion> questions = new ArrayList<>();
-        if (first == null && !ownerOptions.isEmpty()) {
-            questions.add(new AgentResult.AgentQuestion(1, "OWNER_MEMBER_ID",
-                    "「补齐数据库索引设计」由谁负责？", ownerOptions));
+        for (int i = 0; i < actions.size(); i++) {
+            AgentResult.AgentAction action = actions.get(i);
+            if (action.ownerName() == null || action.ownerName().isBlank()) {
+                questions.add(new AgentResult.AgentQuestion(i, "OWNER_MEMBER_ID",
+                        "「" + action.task() + "」由谁负责？", ownerOptions));
+            }
+            if (action.deadline() == null) {
+                LocalDate suggested = baseDate.plusDays(10);
+                questions.add(new AgentResult.AgentQuestion(i, "DEADLINE",
+                        "「" + action.task() + "」的截止时间？",
+                        List.of(new AgentResult.AgentOption(suggested.toString(), suggested.toString()),
+                                new AgentResult.AgentOption(suggested.plusDays(1).toString(),
+                                        suggested.plusDays(1).toString()),
+                                new AgentResult.AgentOption(suggested.plusDays(2).toString(),
+                                        suggested.plusDays(2).toString()))));
+            }
         }
-        if (second == null && !ownerOptions.isEmpty()) {
-            questions.add(new AgentResult.AgentQuestion(3, "OWNER_MEMBER_ID",
-                    "「出答辩 PPT 初稿」由谁负责？", ownerOptions));
-        }
-        questions.add(new AgentResult.AgentQuestion(3, "DEADLINE",
-                "「出答辩 PPT 初稿」的截止时间？",
-                List.of(new AgentResult.AgentOption(baseDate.plusDays(10).toString(), baseDate.plusDays(10).toString()),
-                        new AgentResult.AgentOption(baseDate.plusDays(11).toString(), baseDate.plusDays(11).toString()),
-                        new AgentResult.AgentOption(baseDate.plusDays(12).toString(), baseDate.plusDays(12).toString()))));
 
         return new AgentResult(sections, actions, questions);
     }

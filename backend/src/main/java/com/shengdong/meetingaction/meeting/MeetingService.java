@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeetingService {
     private static final Pattern SPEAKER_LINE =
             Pattern.compile("(?m)^\\s*([^\\s:：]{1,20})\\s*[:：]\\s*(.+)$");
-    private static final Set<String> STATUSES = Set.of("DRAFT", "PROCESSING", "READY", "FAILED");
+    private static final Set<String> STATUSES =
+            Set.of("DRAFT", "PROCESSING", "CLARIFYING", "READY", "FAILED");
 
     private final MeetingMapper meetingMapper;
     private final MeetingMemberMapper memberMapper;

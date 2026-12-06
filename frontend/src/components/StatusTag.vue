@@ -4,6 +4,7 @@ const props = defineProps<{ status: string }>();
 const labels: Record<string, string> = {
   DRAFT: "待整理",
   PROCESSING: "整理中",
+  CLARIFYING: "待补全",
   READY: "已就绪",
   FAILED: "失败",
   PENDING: "待确认",
@@ -22,7 +23,7 @@ const tone = computed(() =>
     ? "success"
     : ["FAILED"].includes(props.status)
       ? "danger"
-      : ["PENDING", "OPEN"].includes(props.status)
+      : ["PENDING", "OPEN", "CLARIFYING"].includes(props.status)
         ? "warning"
         : ["DRAFT", "CANCELLED", "SKIPPED"].includes(props.status)
           ? "info"
