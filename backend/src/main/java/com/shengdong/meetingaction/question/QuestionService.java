@@ -109,9 +109,6 @@ public class QuestionService {
     public QuestionDtos.SkipResponse skip(Long id, CurrentUser user) {
         ClarifyQuestion question = requireQuestion(id);
         Meeting meeting = meetingService.requireOwned(question.getMeetingId(), user);
-        if ("CLARIFYING".equals(meeting.getStatus())) {
-            throw new ApiException(ErrorCode.MEETING_006);
-        }
         if (!"OPEN".equals(question.getStatus())) {
             throw new ApiException(ErrorCode.QUESTION_001);
         }
@@ -122,6 +119,7 @@ public class QuestionService {
         question.setStatus("SKIPPED");
         question.setAnsweredAt(now);
         questionMapper.updateById(question);
+        clarificationService.settle(meeting.getId());
         return new QuestionDtos.SkipResponse(question.getId(), question.getStatus(), now);
     }
 

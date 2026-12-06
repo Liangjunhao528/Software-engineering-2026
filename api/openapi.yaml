@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: 声动 · 议行 MeetingAction API
-  version: 0.2.0
+  version: 0.2.1
   description: |
     Alpha 冲刺契约（2026-12-03 冻结）。
 
@@ -440,7 +440,7 @@ paths:
     get:
       tags: [Minutes]
       summary: 四段纪要
-      description: 仅 READY 会议可读；sections 固定覆盖 TOPIC/CONCLUSION/DISPUTE/PENDING。
+      description: 仅 READY 或 CLARIFYING 会议可读；sections 固定覆盖 TOPIC/CONCLUSION/DISPUTE/PENDING。
       operationId: getMinutes
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -974,7 +974,7 @@ paths:
     post:
       tags: [Questions]
       summary: 跳过追问
-      description: 跳过不删除行动项，行动项保留 PENDING。会议处于 CLARIFYING 时不允许跳过，返回 409 MEETING_006；必须回答或补充信息。
+      description: 跳过不删除行动项，行动项保留 PENDING。追问非强制，CLARIFYING 会议也可跳过；最后一条 OPEN 追问关闭后会议推进为 READY，未补全负责人/截止时间的行动项仍保留为待确认。
       operationId: skipQuestion
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -2043,7 +2043,7 @@ components:
         remainingQuestions:
           type: integer
           format: int64
-          description: 该会议仍处于 OPEN 的追问数；为 0 且行动项完整时才 READY
+          description: 该会议仍处于 OPEN 的追问数；为 0 时会议推进为 READY，未补齐的行动项不阻塞
 
     QuestionSkipResponse:
       type: object

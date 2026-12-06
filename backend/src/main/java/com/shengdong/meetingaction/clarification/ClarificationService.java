@@ -19,8 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 会议补全闸门：有 OPEN 追问或活跃行动项缺负责人/截止时间时，会议停在 CLARIFYING；
- * 全部补全后才允许推进到 READY。
+ * 会议补全提醒：有 OPEN 追问时会议处于 CLARIFYING。
+ * 用户可以选择回答、跳过或稍后继续；最后一条 OPEN 追问关闭后即推进到 READY，
+ * 不强制要求所有行动项都已补齐负责人和截止时间。
  */
 @Service
 public class ClarificationService {
@@ -49,10 +50,9 @@ public class ClarificationService {
         if (!"CLARIFYING".equals(meeting.getStatus())) {
             return new Settlement(meeting.getStatus(), countOpen(meetingId), 0, 0);
         }
-        int created = ensureMissingFieldQuestions(meetingId);
         long open = countOpen(meetingId);
         long incomplete = countIncompleteActions(meetingId);
-        String status = open == 0 && incomplete == 0 ? "READY" : "CLARIFYING";
+        String status = open == 0 ? "READY" : "CLARIFYING";
         if (!status.equals(meeting.getStatus())) {
             Meeting update = new Meeting();
             update.setId(meetingId);
@@ -60,7 +60,7 @@ public class ClarificationService {
             update.setUpdatedAt(LocalDateTime.now());
             meetingMapper.updateById(update);
         }
-        return new Settlement(status, open, incomplete, created);
+        return new Settlement(status, open, incomplete, 0);
     }
 
     @Transactional

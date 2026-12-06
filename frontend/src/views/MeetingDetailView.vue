@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from "vue";
-import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { api } from "../api/endpoints";
 import type { Meeting, Schema } from "../api/types";
@@ -122,15 +122,8 @@ watch(progress, (value) => {
   else if (value.status === "CLARIFYING") meeting.value.status = "CLARIFYING";
 });
 function closeDrawer() {
-  if (meeting.value?.status !== "CLARIFYING") drawer.value = false;
+  drawer.value = false;
 }
-onBeforeRouteLeave(() => {
-  if (meeting.value?.status === "CLARIFYING") {
-    ElMessage.warning("请先补全会议信息，再离开当前页面");
-    return false;
-  }
-  return true;
-});
 watch(
   () => route.query.tab,
   (value) => {
@@ -219,12 +212,15 @@ onUnmounted(() => {
           /><el-button v-if="!running" @click="start(meeting.id)"
             >重试进度查询</el-button
           ></template
-        ><el-alert
-          v-else-if="meeting.status === 'CLARIFYING'"
-          title="还有关键信息没有确定，请先完成追问补全。"
-          type="warning"
-          :closable="false"
-        /><el-alert
+        ><div v-else-if="meeting.status === 'CLARIFYING'" class="clarify-bar">
+          <el-alert
+            title="还有关键信息没有确定，可以现在补充，也可以稍后继续。"
+            type="warning"
+            :closable="false"
+          /><el-button type="primary" plain @click="drawer = true"
+            >继续补全</el-button
+          ></div>
+        <el-alert
           v-else-if="meeting.status === 'FAILED'"
           title="整理失败，请联系后端负责人排查后重试。"
           type="error"
@@ -281,7 +277,7 @@ onUnmounted(() => {
         :open="drawer"
         :items="questions?.items || []"
         :meeting-date="meeting.meetingDate"
-        :mandatory="meeting.status === 'CLARIFYING'"
+        :mandatory="false"
         @close="closeDrawer"
         @refresh="load()"
     /></template>

@@ -970,6 +970,23 @@ nav a:hover {
 .record-meta:last-child {
   margin-bottom: 0;
 }
+.clarify-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.clarify-bar .el-alert {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .clarify-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .clarify-bar .el-button {
+    width: 100%;
+  }
+}
 @media (max-width: 760px) {
   .desktop-table {
     display: none;
