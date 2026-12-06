@@ -2,7 +2,7 @@
 
 ## 最终状态
 
-前端 P0 范围已完成，并在 2026-12-06 03:10 与真实后端完成浏览器验收。本目录是可独立启动的前端成品，不再依赖 Mock 才能演示主链路；仓库根目录为 `api/`、`backend/`、`frontend/`。
+前端 P0 范围已完成，并在 2026-12-06 03:10 与真实后端完成浏览器验收。本目录是可独立启动的前端成品，不再依赖 Mock 才能演示主链路；`alpha/` 目录下为 `api/`、`backend/`、`frontend/`。
 
 技术栈：Vue 3 + Vite + TypeScript + Pinia + Vue Router + Element Plus。后端为 Spring Boot 3 + MyBatis-Plus + Flyway + MySQL；前端不修改后端代码，不修改接口契约，不改端口。
 
