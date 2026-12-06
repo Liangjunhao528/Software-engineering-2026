@@ -16,7 +16,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("MeetingAction API")
-                        .version("0.1.0")
+                        .version("0.2.1")
                         .description("声动会议纪要 Alpha 冲刺接口"))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()

@@ -64,7 +64,7 @@ pnpm test:edges
 
 ## 契约与联调
 
-- 唯一契约：`../api/openapi.yaml`，SHA256 `48EEA5F53E94A8BD1EBD6C5131BC05DC8EA345F1DA4F2B0D838C600327FAD475`。
+- 唯一契约：`../api/openapi.yaml`，OpenAPI 3.0.3，`info.version 0.2.1`，SHA256 `63E1C4E49EAA4B5F1E522B8549058EB8546F6C7904CEF468CD5438F1486FFC3C`。
 - 2026-12-06 03:10 已用真实后端完成浏览器验收：错误密码、demo 登录、工作台、会议列表、新建会议、异步整理、四段纪要、行动项、导出 Markdown、admin 登录与后台统计全部通过；无页面异常、无 5xx。
 - 证据：`docs/evidence/` 下的截图，以及 `docs/implementation-notes.md` 的联调记录。
 

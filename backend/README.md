@@ -53,4 +53,4 @@ com.shengdong.meetingaction
 mvn test
 ```
 
-当前测试覆盖 JWT 签发/篡改、种子 BCrypt 密码、Agent 结果校验与自动追问生成。
+当前 8 个测试，覆盖 JWT 签发/篡改、种子 BCrypt 密码、Agent 结果校验与自动追问生成、补全闸门（无 OPEN 即 READY / 有 OPEN 保持 CLARIFYING）。

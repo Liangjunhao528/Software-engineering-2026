@@ -9,7 +9,7 @@
 ## Docker Compose
 
 ```powershell
-cd alpha/ops
+cd ops
 docker compose up --build
 ```
 

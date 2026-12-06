@@ -2,14 +2,14 @@
 
 ## 最终状态
 
-前端 P0 范围已完成，并在 2026-12-06 03:10 与真实后端完成浏览器验收。团队仓库最终结构为 `alpha/api`、`alpha/backend`、`alpha/frontend`；本目录是可独立启动的前端成品，不再依赖 Mock 才能演示主链路。
+前端 P0 范围已完成，并在 2026-12-06 03:10 与真实后端完成浏览器验收。本目录是可独立启动的前端成品，不再依赖 Mock 才能演示主链路；仓库根目录为 `api/`、`backend/`、`frontend/`。
 
 技术栈：Vue 3 + Vite + TypeScript + Pinia + Vue Router + Element Plus。后端为 Spring Boot 3 + MyBatis-Plus + Flyway + MySQL；前端不修改后端代码，不修改接口契约，不改端口。
 
 ## 契约
 
-- 唯一事实源：`../api/openapi.yaml`，OpenAPI 3.0.3，info.version `0.1.0`。
-- SHA256：`48EEA5F53E94A8BD1EBD6C5131BC05DC8EA345F1DA4F2B0D838C600327FAD475`。
+- 唯一事实源：`../api/openapi.yaml`，OpenAPI 3.0.3，info.version `0.2.1`。
+- SHA256：`63E1C4E49EAA4B5F1E522B8549058EB8546F6C7904CEF468CD5438F1486FFC3C`。
 - 启动或构建时由 `openapi-typescript` 生成 `src/api/schema.d.ts`，生成文件不手改。
 - 前端默认 `VITE_USE_MOCK=false`，走 `/api` 代理到 `http://localhost:8080`；网络失败不会静默回退 Mock。
 
@@ -22,8 +22,8 @@
 | 标题 | 1—120 字 |
 | 时长 | 整数 1—1440 分钟 |
 | 成员 | 最多 50 人，字段 `name/alias` |
-| 负责人编辑 | 发送数字 `ownerMemberId`，不发送 `ownerName` |
-| 追问 | `actionItemId`；类型 `OWNER_MEMBER_ID/DEADLINE/TASK`；选项 `{value,label}` |
+| 负责人编辑 | 发送字符串 `ownerName`，可填写会议成员或自定义姓名；不再强制 `ownerMemberId` |
+| 追问 | `actionItemId` 可为空（会议级追问）；类型 `OWNER_MEMBER_ID/DEADLINE/TASK/MISSING_ACTION`；选项 `{value,label}` |
 | 行动项命令 | `UPDATE/CONFIRM/CANCEL/START/DONE` |
 | 标题搜索 | 契约仅声明 page/size/status；前端分页取齐后本地筛选，不发送未约定 keyword |
 | 会议列表完成率 | 契约没有 done 字段，不推算假完成率；列表显示行动项数/待确认数，工作台与行动项页显示接口完成率 |
@@ -32,7 +32,7 @@
 
 ## 真实后端联调结果
 
-环境：MySQL 9.7（3306）、Spring Boot（8080）、Vite（5173），Chrome 147 headless。
+环境：MySQL 9.7、Spring Boot（8080）、Vite（5173），Chrome 147 headless。
 
 已通过：
 

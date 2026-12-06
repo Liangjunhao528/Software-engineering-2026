@@ -1,5 +1,7 @@
 # 后端 API 验收记录（2026-12-05）
 
+> 历史记录：本文件对应 0.1.x 契约（整理后直接 READY）。0.2.x 新增 CLARIFYING、MISSING_ACTION 与可跳过的追问，最新行为见根 `README.md`、`api/CHANGELOG.md` 和 `frontend/docs/implementation-notes.md`。
+
 环境：Windows 11 / JDK 21 / Spring Boot 3.3.5 / MySQL 9.7 / `AGENT_MODE=mock`。
 
 ## 认证
